@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manual — Peep Terminal</title>
+<style>
+:root{--blue:#0B1F3B;--teal:#0A4D5C;--cta:#B85C4E;--gold:#C9A961;--white:#FAF8F5;--sand:#D4C4B0;--char:#2D3436;--line:#D9CDBD}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--white);color:var(--char);font:16px/1.65 Inter,-apple-system,"Segoe UI",sans-serif}
+.wrap{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+nav{position:sticky;top:0;height:100vh;overflow:auto;background:var(--blue);color:var(--white);padding:28px 20px}
+nav .brand{display:flex;gap:10px;align-items:center;font:700 17px Manrope,Inter,sans-serif;margin-bottom:26px}
+nav .mono{width:34px;height:34px;border-radius:8px;background:var(--blue);border:1px solid rgba(201,169,97,.5);display:grid;place-items:center;color:var(--gold);font:800 14px Manrope,sans-serif}
+nav a{display:block;color:#C9D3E3;text-decoration:none;padding:5px 8px;border-radius:6px;font-size:14px}
+nav a:hover{background:rgba(255,255,255,.07);color:var(--white)}
+nav .sec{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin:18px 8px 4px}
+main{padding:56px 64px 100px;max-width:920px}
+h1{font:800 40px/1.1 Manrope,Inter,sans-serif;color:var(--blue);margin:0 0 8px;letter-spacing:-.02em}
+.lead{font-size:19px;color:#4b5557}
+h2{font:700 26px Manrope,Inter,sans-serif;color:var(--blue);margin:64px 0 12px;padding-top:18px;border-top:1px solid var(--line)}
+h2 .n{color:var(--gold);font-size:13px;letter-spacing:.12em;margin-right:10px}
+h3{font:700 17px Manrope,Inter,sans-serif;margin:26px 0 6px;color:var(--teal)}
+code{background:#EFE8DD;border-radius:5px;padding:1px 6px;font:13px ui-monospace,Menlo,monospace}
+pre{background:var(--blue);color:var(--white);border-radius:12px;padding:16px 18px;overflow:auto;font:13px/1.6 ui-monospace,Menlo,monospace}
+pre code{background:none;padding:0;color:inherit}
+kbd{background:#fff;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 7px;font-size:12px}
+table{width:100%;border-collapse:collapse;margin:14px 0}th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);font-size:14px}
+th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--teal)}
+.note{border-left:3px solid var(--gold);background:#F3EEE6;padding:12px 16px;border-radius:0 10px 10px 0;margin:16px 0}
+.warn{border-left:3px solid var(--cta);background:#F6E9E6;padding:12px 16px;border-radius:0 10px 10px 0;margin:16px 0}
+@media(max-width:820px){.wrap{grid-template-columns:1fr}nav{position:static;height:auto}main{padding:32px 20px}}
+</style></head><body><div class="wrap">
+<nav><div class="brand"><div class="mono">AD</div>Peep Terminal</div>
+<div class="sec">Começar</div><a href="#visao">Visão geral</a>
+<div class="sec">Terminais</div><a href="#abas">Abas e workspaces</a><a href="#grade">Grade</a><a href="#zoom">Zoom e foco</a>
+<div class="sec">Canvas</div><a href="#canvas">Modo canvas</a><a href="#orquestracao">Orquestração</a><a href="#peep">Comando peep</a>
+<div class="sec">Web e mídia</div><a href="#web">Navegador</a><a href="#autofill">AutoFill</a><a href="#video">Vídeo e PiP</a>
+<div class="sec">IA</div><a href="#byok">Chaves (BYOK)</a><a href="#ia">Recursos de IA</a><a href="#voz">Voz</a>
+<div class="sec">Produtividade</div><a href="#fav">Favoritos e portais</a><a href="#snip">Snippets</a><a href="#cred">Credenciais</a><a href="#skills">Skills e MCPs</a><a href="#remoto">Acesso remoto</a>
+<div class="sec">Referência</div><a href="#temas">Aparência</a><a href="#atalhos">Atalhos</a><a href="#privacidade">Privacidade</a></nav>
+<main>
+<h1>Peep Terminal</h1><p class="lead">Terminal nativo para macOS com canvas espacial, navegador embutido, IA e orquestração de agentes. Sofisticação. Precisão. Autoridade.</p>
+
+<h2 id="visao"><span class="n">01</span>Visão geral</h2>
+<p>O Peep Terminal organiza terminais em abas e workspaces, mostra vários lado a lado numa grade ou os solta num canvas infinito. Você também abre páginas web, usa IA com as suas próprias chaves e coordena um time de agentes pelo comando <code>peep</code>.</p>
+
+<h2 id="abas"><span class="n">02</span>Abas e workspaces</h2>
+<p>Cada aba é um shell de login real (PTY). Use <kbd>⌘T</kbd> para uma aba nova ou o menu <strong>+</strong> para abrir direto com <code>claude</code>, <code>codex</code> ou <code>gemini</code>. Clique com o botão direito numa aba para renomear, escolher emoji e cor, fixar, duplicar ou fechar. Workspaces agrupam abas; crie com <kbd>⇧⌘N</kbd>. O layout é salvo e volta quando você reabre o app (os processos, não).</p>
+
+<h2 id="grade"><span class="n">03</span>Grade</h2>
+<p>No modo grade, as abas se dividem automaticamente. O botão de colunas na barra de abas fixa de 1 a 6 colunas. Clique no cabeçalho ou dentro de um painel para torná-lo o ativo (borda dourada).</p>
+
+<h2 id="zoom"><span class="n">04</span>Zoom e foco</h2>
+<p><kbd>⌘↩</kbd> maximiza a aba ativa e esconde as outras. Aperte de novo para voltar.</p>
+
+<h2 id="canvas"><span class="n">05</span>Modo canvas</h2>
+<p>Alterne com <kbd>⇧⌘C</kbd>. Arraste o fundo para mover a vista; com o trackpad, role para deslocar e use <kbd>⌘</kbd> + rolagem ou pinça para dar zoom. Cada terminal vira um nó que você move pela barra superior e redimensiona pelo canto. Adicione <strong>notas</strong>, <strong>links</strong> e <strong>pastas</strong> pela barra do canvas. Arraste a bolinha dourada de um nó até outro para criar um <strong>cabo</strong>; o botão no meio do cabo o remove.</p>
+
+<h2 id="orquestracao"><span class="n">06</span>Orquestração de agentes</h2>
+<p>Escreva um briefing numa nota, escolha a CLI do líder e clique em <strong>Acionar</strong>. O app cria um terminal "Líder", liga a nota a ele com um cabo e, quando o agente termina de iniciar, entrega o briefing junto com as instruções de orquestração. O líder divide o trabalho e usa <code>peep</code> para acionar os outros terminais em paralelo.</p>
+<div class="note">Para os agentes saberem orquestrar sem você pedir, instale a skill: menu <strong>Peep → Instalar skill de orquestração no Claude Code</strong>.</div>
+
+<h2 id="peep"><span class="n">07</span>Comando peep</h2>
+<p>O <code>peep</code> está no PATH de todos os terminais do app.</p>
+<pre><code>peep list                          # terminais, ids curtos e títulos
+peep new --cli claude --title Rev  # novo terminal no mesmo workspace
+peep ask a1b2c3 "Revise src/auth.ts. Ao final, imprima PEEP_DONE."
+peep read a1b2c3 -n 80             # últimas 80 linhas do alvo
+peep broadcast "Pare e resuma o estado atual."
+peep title "Backend"               # renomeia o seu terminal</code></pre>
+<p>A comunicação usa um socket Unix com permissão 0600: só o seu usuário fala com o app.</p>
+
+<h2 id="web"><span class="n">08</span>Navegador</h2>
+<p>O menu <strong>+ → Navegador</strong> abre uma aba web (WebKit). Links <code>http(s)</code> clicados nos terminais abrem aqui. A estrela salva nos favoritos.</p>
+
+<h2 id="autofill"><span class="n">09</span>AutoFill</h2>
+<p>No menu da varinha: <strong>Preencher com IA</strong> lê os campos visíveis do formulário (exceto senha, checkbox, rádio e arquivo), envia só os rótulos e o seu perfil de AutoFill à IA e preenche o que for seguro. Revise antes de enviar. Para login, <strong>Preencher: usuário @ site</strong> usa o Keychain localmente; a senha nunca passa pela IA.</p>
+
+<h2 id="video"><span class="n">10</span>Vídeo e Picture-in-Picture</h2>
+<p>Abra YouTube, Vimeo ou um arquivo local (menu da varinha). <strong>Picture-in-Picture</strong> destaca o vídeo da página. <strong>Transcrever arquivo</strong> envia o áudio ao seu provedor Whisper e copia o texto.</p>
+
+<h2 id="byok"><span class="n">11</span>Chaves (BYOK)</h2>
+<p>Em <strong>Ajustes → IA e voz</strong>, informe URL base, modelo e chave de qualquer API compatível com OpenAI (OpenAI, Groq, OpenRouter, Ollama local…). As chaves ficam só no Keychain.</p>
+
+<h2 id="ia"><span class="n">12</span>Recursos de IA</h2>
+<p><strong>Peep AI</strong> (<kbd>⌘K</kbd>) é um chat que pode receber as últimas 60 linhas do terminal ativo (opcional) e cola comandos de volta. <strong>Image Studio</strong> (<kbd>⇧⌘I</kbd>) gera imagens e salva em PNG.</p>
+
+<h2 id="voz"><span class="n">13</span>Voz</h2>
+<p>O microfone na barra (ou <kbd>⌥⌘V</kbd>) grava, transcreve via Whisper e digita o texto no terminal ativo, sem Enter, para você revisar.</p>
+
+<h2 id="fav"><span class="n">14</span>Favoritos e portais</h2>
+<p>Favoritos guardam sites e pastas. Um <strong>portal</strong> é um favorito com um JavaScript que roda depois que a página carrega, útil para automatizar cliques repetitivos em painéis.</p>
+
+<h2 id="snip"><span class="n">15</span>Snippets</h2>
+<p>Trechos de texto prontos. Colam no terminal ativo sem pressionar Enter.</p>
+
+<h2 id="cred"><span class="n">16</span>Credenciais</h2>
+<p>Usuário e senha por site, cifrados no Keychain. Copiar a senha limpa a área de transferência após 30 segundos.</p>
+
+<h2 id="skills"><span class="n">17</span>Skills, agents e MCPs</h2>
+<p>Mostra o que o Claude Code já tem em <code>~/.claude</code> e instala a skill de orquestração.</p>
+
+<h2 id="remoto"><span class="n">18</span>Acesso remoto (celular)</h2>
+<div class="warn"><strong>Desligado por padrão.</strong> Ao ativar, o app serve uma página na sua rede protegida por um token longo. Quem tiver o link controla seus terminais, e o tráfego é HTTP sem criptografia. Use só em rede confiável ou por VPN/Tailscale.</div>
+<p>Abra o QR code ou o link no celular. Gere um token novo a qualquer momento para invalidar os links antigos.</p>
+
+<h2 id="temas"><span class="n">19</span>Aparência</h2>
+<p>Janela clara, escura ou do sistema. Esquemas de terminal: ADL Escuro, ADL Claro, Nord, Tokyo Night, Dracula, Gruvbox, Solarized e Catppuccin. Fonte e tamanho (9–28 pt) em Ajustes.</p>
+
+<h2 id="atalhos"><span class="n">20</span>Atalhos</h2>
+<table><tr><th>Ação</th><th>Atalho</th></tr>
+<tr><td>Nova aba</td><td><kbd>⌘T</kbd></td></tr><tr><td>Fechar aba</td><td><kbd>⌘W</kbd></td></tr>
+<tr><td>Novo workspace</td><td><kbd>⇧⌘N</kbd></td></tr><tr><td>Grade / canvas</td><td><kbd>⇧⌘C</kbd></td></tr>
+<tr><td>Zoom e foco</td><td><kbd>⌘↩</kbd></td></tr><tr><td>Barra lateral</td><td><kbd>⌘\</kbd></td></tr>
+<tr><td>Peep AI</td><td><kbd>⌘K</kbd></td></tr><tr><td>Image Studio</td><td><kbd>⇧⌘I</kbd></td></tr>
+<tr><td>Ditado por voz</td><td><kbd>⌥⌘V</kbd></td></tr><tr><td>Ajustes</td><td><kbd>⌘,</kbd></td></tr></table>
+
+<h2 id="privacidade"><span class="n">21</span>Privacidade</h2>
+<p>Não há servidor do Peep Terminal: nada é enviado a nós. Dados vão somente aos provedores de IA que você configurou, e só quando você aciona um recurso de IA. Chaves e senhas ficam no Keychain.</p>
+</main></div></body></html>

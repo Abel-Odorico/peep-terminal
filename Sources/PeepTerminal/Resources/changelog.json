@@ -1,0 +1,426 @@
+{
+  "versions": [
+    {
+      "version": "0.6.3",
+      "date": "2026-11-26",
+      "title": "Modo Automático por agente",
+      "groups": [
+        {
+          "title": "Novo",
+          "items": [
+            "Clique direito na aba → Modo de execução → Automático: o Peep aprova sozinho o que é seguro e pergunta só no que é perigoso.",
+            "Pergunta sempre: SQL sem WHERE ou DROP, rm -rf em raiz ou home, docker rm, git push --force ou com segredo, git reset --hard, sudo, curl | sh, editar .env, chaves SSH ou arquivos do sistema.",
+            "Em Ajustes → Terminal você lista os servidores de produção que deixam o modo mais cauteloso. Vale para o Claude Code aberto pelo Peep."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.6.2",
+      "date": "2026-11-26",
+      "title": "Alertas dos agentes",
+      "groups": [
+        {
+          "title": "Novo",
+          "items": [
+            "Quando um agente Claude termina uma resposta ou pede permissão e você não está olhando, a aba ganha uma marca vermelha e o Peep toca um som.",
+            "Opcional: trocar sozinho para a aba que precisa de você, só com você parado há 6 s.",
+            "Ajustes → Terminal → Alertas dos agentes: modo (desligado, marcar, marcar e trocar), som e duração mínima do turno. Vale para agentes abertos a partir desta versão; Codex e Gemini não enviam esses avisos."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.6.1",
+      "date": "2026-11-26",
+      "title": "Ditado por voz com o Handy",
+      "groups": [
+        {
+          "title": "Novo",
+          "items": [
+            "Ditado offline com o Handy: o botão do microfone (⌥⌘V) liga e desliga a gravação e o texto cola no terminal ativo.",
+            "Copiar o último ditado (⌃⌘C) e colar o último ditado no terminal (⌃⌘V), no menu Peep.",
+            "Em Ajustes → IA e voz → Ditado, escolha entre Handy (offline) e Whisper (API).",
+            "Botão \"Instalar Handy\": baixa a versão oficial, confere a assinatura do autor e instala em Aplicativos."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.6.0",
+      "date": "2026-11-24",
+      "title": "Mais leve e com busca",
+      "groups": [
+        {
+          "title": "Novo",
+          "items": [
+            "Buscar no terminal (⌘F), com próximo (⌘G) e anterior (⇧⌘G).",
+            "Salvar a saída do terminal em arquivo de texto (⌥⌘S), no menu Peep."
+          ]
+        },
+        {
+          "title": "Desempenho",
+          "items": [
+            "Ler a tela dos agentes ficou ~100x mais rápido: a interface não engasga mais quando vários agentes sobem ao mesmo tempo.",
+            "O estado do app é salvo em segundo plano, sem travar a janela.",
+            "Menos cópia de memória a cada saída do terminal e snippets mais leves."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.5.9",
+      "date": "2026-11-07",
+      "title": "Briefing do time sob controle",
+      "groups": [
+        {
+          "title": "Corrigido",
+          "items": [
+            "Se o briefing não chegar ao líder do Time Laya Lab, aparece um aviso que não some sozinho, com botão para reenviar.",
+            "Menu do agente líder ganhou \"Reenviar briefing\"."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.5.8",
+      "date": "2026-11-07",
+      "title": "Escritório em prédio",
+      "groups": [
+        {
+          "title": "Novo",
+          "items": [
+            "Peep Office redesenhado como um prédio em corte: recepção com elevadores, copa, lounge e sala de jogos ao longo de um corredor central.",
+            "Uma sala por projeto (workspace), com uma mesa por agente; o nome do projeto e o número de agentes aparecem na placa da sala.",
+            "Agentes ociosos circulam pelo corredor e vão tomar café, sentar no lounge ou jogar ping-pong; quem chega e quem sai usa o elevador.",
+            "Nome de cada agente sob o personagem e balão com o que ele faz agora; quem pede aprovação levanta a mão.",
+            "Ciclo de dia e noite (automático pelo relógio) e botão para forçar dia ou noite."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.5.7",
+      "date": "2026-11-07",
+      "title": "Aprovar pelo escritório",
+      "groups": [
+        {
+          "title": "Novo",
+          "items": [
+            "Barra lateral: seção Agentes com a lista de agentes abertos (status ao vivo, papel, pedido de aprovação) e um menu por agente: ir ao terminal, enviar prompt, interromper, renomear, definir papel, fixar, duplicar, reiniciar, fechar e aprovar ou negar.",
+            "Peep Office: quando um agente Claude pede permissão, o personagem levanta a mão e a sala mostra \"Aprovar: <ferramenta>\".",
+            "Painel de aprovações no Office com o comando ou arquivo pedido e os botões Aprovar e Negar, sem abrir o terminal. O diálogo do terminal continua valendo: quem responder primeiro decide.",
+            "Contador \"aguardando você\" no topo do Office e eventos de aprovação no histórico do time.",
+            "Vale para agentes abertos a partir desta versão (o hook PermissionRequest entra no momento em que o terminal é criado)."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.5.6",
+      "date": "2026-11-07",
+      "title": "Time Laya Lab no Office",
+      "groups": [
+        {
+          "title": "Novo",
+          "items": [
+            "Botão Time Laya Lab no Peep Office: abre 4 agentes Claude (líder, analista, redator, construtor) na pasta do projeto, ligados por cabos, e entrega o briefing ao líder."
+          ]
+        },
+        {
+          "title": "Melhorado",
+          "items": [
+            "Mapa do Office preenche toda a área (sem faixa preta) e usa mais espaço com poucas salas."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.5.5",
+      "date": "2026-11-07",
+      "title": "Peep Office legível",
+      "groups": [
+        {
+          "title": "Melhorado",
+          "items": [
+            "Peep Office: o zoom não fica mais gigante com poucas salas (limite de 2,4x) e enquadra todas as salas ao abrir ou redimensionar.",
+            "Nomes das salas e balões de status agora são desenhados em tamanho fixo e nítido, em qualquer zoom.",
+            "Novo botão Enquadrar no canto do mapa para voltar à visão geral."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.5.4",
+      "date": "2026-11-06",
+      "title": "Barra lateral recolhível e ferramentas de rede",
+      "groups": [
+        {
+          "title": "Novo",
+          "items": [
+            "Barra lateral: cada seção abre e fecha com + / −, botões para expandir ou recolher tudo, números rápidos (terminais rodando, workspaces, tmux) e largura ajustável arrastando a borda.",
+            "SSH: conecta com um clique nos hosts das Credenciais e do ~/.ssh/config, abre SFTP e cria túneis de porta (ssh -L).",
+            "Rede: mostra se o Tailscale está conectado e se há dados trafegando, e lista as portas em uso no Mac (abrir, copiar, encerrar).",
+            "Transmitir: envia o mesmo comando (ou Ctrl+C) para todos os terminais do workspace.",
+            "Snippets rápidos e tamanho da fonte direto na barra de abas.",
+            "Comando peep-tailscale em todo terminal do Peep (use --watch para o monitor ao vivo).",
+            "Diagnóstico da atualização automática na tela de versão, com correção em um clique."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.5.3",
+      "date": "2026-11-05",
+      "title": "Atualização automática confirmada",
+      "groups": [
+        {
+          "title": "Novo",
+          "items": [
+            "Esta versão chegou sozinha pelo feed do GitHub: o aviso, o download, a conferência e a reabertura automática estão funcionando."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.5.2",
+      "date": "2026-11-05",
+      "title": "Sessões claras, pastas, imagens e links",
+      "groups": [
+        {
+          "title": "Novo",
+          "items": [
+            "Painel Sessões (tmux): explica como funciona e permite ir, reiniciar, encerrar uma ou todas as sessões e limpar sobras.",
+            "Pasta do projeto na barra lateral: navegue, abra, copie o caminho, insira no terminal ou arraste arquivos para ele.",
+            "Imagens no terminal: cole com ⌘V, arraste ou use o botão Anexar; o caminho vai para o prompt e a CLI reconhece a imagem.",
+            "Links do terminal podem abrir no navegador do app, no padrão do macOS ou em outro navegador instalado.",
+            "Snippets prontos de tmux, abrir e encerrar processos."
+          ]
+        },
+        {
+          "title": "Corrigido",
+          "items": [
+            "Copiar: botões Copiar seleção e Copiar tela no cabeçalho de cada terminal; Shift + arrastar seleciona mesmo dentro de apps de terminal.",
+            "Largura de caracteres alinhada com o tmux para melhorar telas com painéis e mods; é possível desligar o tmux por aba."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.5.1",
+      "date": "2026-11-04",
+      "title": "Ajustes de tema, cópia no tmux e feed",
+      "groups": [
+        {
+          "title": "Corrigido",
+          "items": [
+            "Botões + e limpar legíveis nos temas claros (menus próprios com as cores do tema).",
+            "Selecionar com o mouse nos terminais com tmux agora copia para a área de transferência ao soltar.",
+            "Um endereço de feed local (file://) esquecido de testes não esconde mais o feed de atualizações do app."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.5.0",
+      "date": "2026-11-04",
+      "title": "Sessões que não caem e atualização automática",
+      "groups": [
+        {
+          "title": "Novo",
+          "items": [
+            "Sessões persistentes com tmux: se o app fechar ou travar, os terminais (e as CLIs de IA) continuam vivos e reanexam ao reabrir.",
+            "Botão de limpar terminais (pincel) com limpar atual, limpar todos, fechar encerrados e remover sessões órfãs.",
+            "Novo terminal mais fácil: clique no + abre na pasta atual; ⌘⇧T abre o diálogo com CLI, pasta, nome, quantidade e permissões.",
+            "Atualização automática: o app confere a cada hora, baixa, valida o SHA-256, mostra um aviso e reabre já na nova versão."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.4.0",
+      "date": "2026-10-28",
+      "title": "Skills, temas e o começo do Peep Office",
+      "groups": [
+        {
+          "title": "Novo",
+          "items": [
+            "Tela de Skills: veja num só lugar as skills, agents, comandos e servidores MCP que as CLIs de IA deste Mac já têm.",
+            "Menu lateral para chegar mais rápido a terminais, canvas, navegador e ferramentas.",
+            "Temas: além do ADL Clássico, novas paletas como Meia-noite, Aurora, Musgo e Papel.",
+            "Peep Office (primeira etapa): um escritório com uma sala por terminal para acompanhar os agentes.",
+            "Versão do app sempre visível, tela de Novidades e roadmap do que já foi feito e do que vem a seguir.",
+            "Atualização direto do app, com cada etapa à vista: download, conferência de integridade e instalação.",
+            "Identidade visual nova: ícone do app, símbolo do olho com o prompt no menu lateral e ícones na página do celular."
+          ]
+        },
+        {
+          "title": "Melhorias",
+          "items": [
+            "Primeiras melhorias de produtividade (P3): grade de terminais mais flexível, editor de prompt e acesso remoto mais completo, em andamento.",
+            "As cores do app acompanham o tema escolhido em todas as telas.",
+            "Telas do menu redesenhadas: Peep AI com blocos de código e sugestões, Image Studio com histórico, Snippets com variáveis {{nome}} e sugestões prontas.",
+            "Telas responsivas: nenhuma passa do tamanho da janela; listas laterais e o histórico do Office se ajustam à largura.",
+            "Temas aplicados na hora em todas as telas abertas, com cartões de escolha compactos."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.3.0",
+      "date": "2026-10-27",
+      "title": "Times de agentes, portais e cabos vivos",
+      "groups": [
+        {
+          "title": "Novo",
+          "items": [
+            "Botão ▶ na nota monta um time: a IA lê o briefing, propõe os agentes e você edita o plano antes de iniciar.",
+            "Botão 🔄 re-orquestra o time e cria só os agentes que faltam, sem duplicar.",
+            "Portais: os agentes podem navegar, clicar, preencher e ler páginas no navegador ligado a eles por cabo.",
+            "Cabos vivos: um pulso dourado mostra quando um agente delega ou consulta outro; corte o cabo com a tesoura.",
+            "Novos comandos do peep: check, context, connect, role, note, folder, file, skill, spawn e portal.",
+            "Arraste arquivos e pastas do Finder direto para o canvas.",
+            "Modo \"sem aprovações\" e modelo escolhidos por agente, com aviso claro."
+          ]
+        },
+        {
+          "title": "Correções",
+          "items": [
+            "Dois prompts para o mesmo terminal não se misturam mais: cada terminal tem sua fila de envio.",
+            "O líder do time é explícito, e duplicar uma aba não copia o líder.",
+            "Um clique duplo no preview não monta o time duas vezes.",
+            "Um state.json ilegível vira backup em vez de ser sobrescrito.",
+            "Pastas com ~ funcionam e pastas inválidas são recusadas."
+          ]
+        },
+        {
+          "title": "Segurança",
+          "items": [
+            "O modo \"sem aprovações\" só liga pelo seu clique no preview, nunca por um comando de agente.",
+            "Prompts chegam limpos de teclas de controle, então ninguém escapa da colagem protegida.",
+            "Cada terminal se identifica por um token secreto, e quem não se identifica aparece marcado.",
+            "O portal só age em navegadores ligados por cabo a quem pediu, e só abre endereços http(s).",
+            "Corrigida uma falha de script na página do acesso remoto.",
+            "peep folder não segue atalhos para fora da pasta e só entrega .env quando você pede explicitamente."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.2.0",
+      "date": "2026-10-27",
+      "title": "Entrega confirmada e eventos dos agentes",
+      "groups": [
+        {
+          "title": "Novo",
+          "items": [
+            "Linha do tempo de eventos por agente: terminal iniciado, prompt enviado e confirmado, ferramentas usadas, mensagens entre terminais.",
+            "Hooks do Claude Code: o app sabe quando o Claude recebeu o prompt e quando usou uma ferramenta.",
+            "Novos comandos do peep: events e event, e new com pasta de trabalho."
+          ]
+        },
+        {
+          "title": "Melhorias",
+          "items": [
+            "Antes de enviar, o app confere se a CLI está pronta e depois confirma o recebimento, sem reenviar às cegas.",
+            "Briefings não vão para um shell puro: o peep avisa com um erro claro.",
+            "Protocolo do peep versionado, com erros mais claros e compatível com a versão anterior.",
+            "Os agentes respondem na hora mesmo com o app em segundo plano."
+          ]
+        },
+        {
+          "title": "Correções",
+          "items": [
+            "O app não aperta mais Enter em menus e diálogos da CLI (como o menu de atualização do Codex).",
+            "O build não trava mais quando a pasta Documentos está no iCloud."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "date": "2026-10-20",
+      "title": "A base",
+      "groups": [
+        {
+          "title": "Novo",
+          "items": [
+            "Terminal com abas, workspaces e grade de até 6 colunas.",
+            "Canvas com terminais, notas, links e pastas ligados por cabos, com pan e zoom.",
+            "Navegador embutido com preenchimento automático, picture-in-picture e transcrição.",
+            "Chat e Image Studio com a sua própria chave de IA (BYOK).",
+            "Ditado por voz com Whisper, snippets, favoritos e credenciais no Keychain.",
+            "Comando peep para os agentes conversarem entre terminais e acesso remoto pelo celular."
+          ]
+        }
+      ]
+    }
+  ],
+  "roadmap": [
+    {
+      "status": "done",
+      "title": "Base do Peep Terminal",
+      "detail": "Terminal, canvas, navegador e IA com a sua chave.",
+      "version": "0.1.0"
+    },
+    {
+      "status": "done",
+      "title": "Entrega confirmada e eventos (P0)",
+      "detail": "Protocolo v2, barramento de eventos, prontidão por CLI e hooks do Claude Code.",
+      "version": "0.2.0"
+    },
+    {
+      "status": "done",
+      "title": "Orquestração de times (P1)",
+      "detail": "Time do ▶, portais, cabos vivos, novos comandos e correções de segurança.",
+      "version": "0.3.0"
+    },
+    {
+      "status": "done",
+      "title": "Skills, menu lateral e temas",
+      "detail": "Nova tela de Skills, navegação lateral e paletas de cor.",
+      "version": "0.4.0"
+    },
+    {
+      "status": "done",
+      "title": "Versão, novidades e atualização no app",
+      "detail": "Versão visível, roadmap e atualização com etapas e conferência de integridade.",
+      "version": "0.4.0"
+    },
+    {
+      "status": "doing",
+      "title": "Produtividade (P3)",
+      "detail": "Grade N×M com costuras, editor de prompt, ajustes de rolagem, IA por recurso e túnel remoto."
+    },
+    {
+      "status": "doing",
+      "title": "Visual do Peep Office",
+      "detail": "Escritório com uma sala por terminal, status ao vivo e clique para focar o agente."
+    },
+    {
+      "status": "next",
+      "title": "Certificado de assinatura estável",
+      "detail": "Para o macOS parar de pedir acesso à pasta Documentos a cada atualização."
+    },
+    {
+      "status": "next",
+      "title": "Office com renderizador visual",
+      "detail": "Salas isométricas com avatares animados, na paleta do app, e lista de salas como reserva."
+    },
+    {
+      "status": "next",
+      "title": "Voz para orquestrar",
+      "detail": "Dite o briefing e comande o time de agentes falando."
+    },
+    {
+      "status": "next",
+      "title": "Transcrição de vídeo para agentes",
+      "detail": "Agentes leem a transcrição de um vídeo aberto no navegador."
+    },
+    {
+      "status": "next",
+      "title": "Pendências da orquestração",
+      "detail": "Testar o preview do planner e o pulso dos cabos na prática, log de eventos fora da tela principal, timeouts do portal, navegador sem cabo para times novos e aviso quando um agente muda a nota."
+    }
+  ]
+}

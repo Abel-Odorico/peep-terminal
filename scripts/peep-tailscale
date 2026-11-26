@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""peep-tailscale: o Tailscale está conectado? Está passando dado por ele?
+
+Uso:
+  peep-tailscale                 resumo + amostra de 3s para medir tráfego
+  peep-tailscale --watch [seg]   painel que atualiza (padrão 2s), Ctrl+C sai
+  peep-tailscale --json          saída em JSON (para scripts)
+  peep-tailscale --no-sample     só o estado, sem esperar a amostra
+  peep-tailscale --require-traffic  sai com código 3 se não houver tráfego
+
+Códigos de saída: 0 conectado · 1 desconectado · 2 CLI não encontrada/erro · 3 sem tráfego
+"""
+import json, os, shutil, subprocess, sys, time
+
+CANDIDATES = [
+    "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
+    "/opt/homebrew/bin/tailscale",
+    "/usr/local/bin/tailscale",
+]
+
+def find_cli():
+    env = os.environ.get("PEEP_TAILSCALE_BIN")
+    if env and os.access(env, os.X_OK):
+        return env
+    p = shutil.which("tailscale")
+    if p:
+        return p
+    for c in CANDIDATES:
+        if os.access(c, os.X_OK):
+            return c
+    return None
+
+def status(cli):
+    r = subprocess.run([cli, "status", "--json"], capture_output=True, text=True, timeout=15)
+    if not r.stdout.strip():
+        raise RuntimeError((r.stderr or "sem resposta do tailscale").strip())
+    return json.loads(r.stdout)
+
+def human(n):
+    n = float(n)
+    for u in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1024 or u == "TB":
+            return f"{n:.0f} {u}" if u == "B" else f"{n:.1f} {u}"
+        n /= 1024
+
+def peers(st):
+    out = []
+    for p in (st.get("Peer") or {}).values():
+        ips = p.get("TailscaleIPs") or []
+        out.append({
+            "name": (p.get("HostName") or p.get("DNSName") or "?"),
+            "ip": ips[0] if ips else "",
+            "online": bool(p.get("Online")),
+            "active": bool(p.get("Active")),
+            "rx": int(p.get("RxBytes") or 0),
+            "tx": int(p.get("TxBytes") or 0),
+            "direct": bool(p.get("CurAddr")),
+            "relay": p.get("Relay") or "",
+            "exit_node": bool(p.get("ExitNode")),
+        })
+    return out
+
+def summarize(st, prev=None, dt=None):
+    state = st.get("BackendState", "?")
+    me = st.get("Self") or {}
+    ps = peers(st)
+    rx = sum(p["rx"] for p in ps); tx = sum(p["tx"] for p in ps)
+    res = {
+        "state": state,
+        "connected": state == "Running",
+        "tailnet": (st.get("CurrentTailnet") or {}).get("Name", ""),
+        "self": me.get("HostName", ""),
+        "ip": (me.get("TailscaleIPs") or [""])[0],
+        "peers_total": len(ps),
+        "peers_online": sum(p["online"] for p in ps),
+        "peers_active": sum(p["active"] for p in ps),
+        "rx_total": rx, "tx_total": tx,
+        "exit_node": next((p["name"] for p in ps if p["exit_node"]), ""),
+        "health": st.get("Health") or [],
+        "peers": ps,
+    }
+    if prev is not None and dt:
+        prx = {p["name"]: p["rx"] for p in prev}; ptx = {p["name"]: p["tx"] for p in prev}
+        for p in ps:
+            p["rx_rate"] = max(0, p["rx"] - prx.get(p["name"], p["rx"])) / dt
+            p["tx_rate"] = max(0, p["tx"] - ptx.get(p["name"], p["tx"])) / dt
+        res["rx_rate"] = sum(p["rx_rate"] for p in ps)
+        res["tx_rate"] = sum(p["tx_rate"] for p in ps)
+        res["flowing"] = (res["rx_rate"] + res["tx_rate"]) > 0
+    return res
+
+def render(s, sampled):
+    L = []
+    if s["connected"]:
+        L.append(f"✅ Tailscale CONECTADO  ({s['self']} · {s['ip']})")
+    else:
+        L.append(f"❌ Tailscale NÃO conectado  (estado: {s['state']})")
+    if s["tailnet"]: L.append(f"   rede: {s['tailnet']}")
+    if s["exit_node"]: L.append(f"   exit node: {s['exit_node']}")
+    for h in s["health"]: L.append(f"   ⚠ {h}")
+    if s["connected"]:
+        L.append(f"   pares: {s['peers_online']} online de {s['peers_total']} · {s['peers_active']} ativos agora")
+        L.append(f"   total desde que conectou: ↓ {human(s['rx_total'])}  ↑ {human(s['tx_total'])}")
+        if sampled:
+            if s["flowing"]:
+                L.append(f"📡 DADOS TRAFEGANDO: ↓ {human(s['rx_rate'])}/s  ↑ {human(s['tx_rate'])}/s")
+            else:
+                L.append("💤 Conectado, mas sem tráfego no momento.")
+        top = sorted(s["peers"], key=lambda p: p["rx"] + p["tx"], reverse=True)
+        top = [p for p in top if p["rx"] + p["tx"] > 0][:6]
+        if top:
+            L.append("")
+            L.append("   pares com mais tráfego:")
+            for p in top:
+                via = "direto" if p["direct"] else (f"relay {p['relay']}" if p["relay"] else "—")
+                rate = f"  ↓{human(p.get('rx_rate',0))}/s ↑{human(p.get('tx_rate',0))}/s" if sampled else ""
+                L.append(f"   {'●' if p['online'] else '○'} {p['name']:<22} ↓{human(p['rx']):>9} ↑{human(p['tx']):>9}  {via}{rate}")
+    else:
+        L.append("   dica: abra o app Tailscale ou rode `tailscale up`.")
+    return "\n".join(L)
+
+def sample(cli, secs):
+    a = status(cli); t0 = time.time()
+    time.sleep(secs)
+    b = status(cli)
+    return summarize(b, peers(a), time.time() - t0)
+
+def main():
+    args = sys.argv[1:]
+    cli = find_cli()
+    if not cli:
+        print("❌ CLI do Tailscale não encontrada. Instale o app (tailscale.com/download) ou `brew install tailscale`.")
+        return 2
+    try:
+        if "--watch" in args:
+            i = args.index("--watch")
+            secs = float(args[i + 1]) if i + 1 < len(args) and args[i + 1].replace(".", "").isdigit() else 2.0
+            prev = peers(status(cli)); t0 = time.time()
+            while True:
+                time.sleep(secs)
+                st = status(cli); now = time.time()
+                s = summarize(st, prev, now - t0)
+                prev, t0 = s["peers"] and [dict(p) for p in s["peers"]], now
+                sys.stdout.write("\033[2J\033[H" + render(s, True) + f"\n\n(atualiza a cada {secs:g}s · Ctrl+C sai)\n")
+                sys.stdout.flush()
+        if "--no-sample" in args:
+            s = summarize(status(cli)); sampled = False
+        else:
+            st = status(cli)
+            if st.get("BackendState") != "Running":
+                s = summarize(st); sampled = False
+            else:
+                s = sample(cli, 3.0); sampled = True
+    except KeyboardInterrupt:
+        return 0
+    except Exception as e:
+        print(f"❌ Erro ao consultar o Tailscale: {e}")
+        return 2
+    if "--json" in args:
+        print(json.dumps(s, ensure_ascii=False, indent=2))
+    else:
+        print(render(s, sampled))
+    if not s["connected"]: return 1
+    if "--require-traffic" in args and sampled and not s.get("flowing"): return 3
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

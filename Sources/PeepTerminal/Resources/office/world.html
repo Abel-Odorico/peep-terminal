@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Peep Office</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#2f5f2c;font-family:-apple-system,"Inter",sans-serif;user-select:none}
+  canvas{display:block;width:100%;height:100%;image-rendering:pixelated;cursor:grab}
+  canvas.drag{cursor:grabbing}
+  #hint{position:fixed;left:12px;bottom:10px;font-size:11px;color:#dfe9d8;opacity:.7;pointer-events:none;text-shadow:0 1px 2px #0008}
+  .btn{position:fixed;bottom:10px;font:600 11px -apple-system,sans-serif;padding:5px 10px;border-radius:7px;border:1px solid #ffffff44;background:#00000040;color:#f2f6ee;cursor:pointer}
+  .btn:hover{background:#00000066}
+  #fitbtn{right:12px}
+  #dnbtn{right:92px}
+</style></head>
+<body>
+<canvas id="c"></canvas>
+<button class="btn" id="dnbtn" title="Dia e noite">Auto</button>
+<button class="btn" id="fitbtn" title="Enquadrar tudo">Enquadrar</button>
+<div id="hint">Arraste para mover · role para zoom · clique num agente para ver detalhes · duplo clique abre o terminal</div>
+<script>
+// Peep Office — um prédio em corte: recepção com elevadores, copa, lounge e sala de jogos, e uma sala por
+// projeto (workspace) com uma mesa por agente, tudo aberto para um corredor central. Arte desenhada em código.
+// Inspirado na organização do Habblaud (MIT); desenhos e código próprios.
+// O app manda o estado com peepOffice.receive(json); cliques voltam por webkit.messageHandlers.peepOffice.
+(() => {
+  const T = 16;                         // ladrilho em pixels de arte
+  const MX = 3, NY = 3, RH = 12, CH = 6;  // margem, topo das salas do norte, altura da sala, altura do corredor
+  const SY = NY + RH + CH;              // topo das salas do sul
+  const CORR = (NY + RH + CH / 2 - 0.4) * T;   // y do centro do corredor
+  const cv = document.getElementById('c'), g = cv.getContext('2d');
+  const FONT = '-apple-system, "SF Pro Text", "Inter", sans-serif';
+  let W = 0, H = 0, dpr = 1;
+  let data = { rooms: [], flights: [], reduceMotion: false, selected: null, now: Date.now() };
+  let cam = { x: 0, y: 0, z: 1 }, world = { w: 0, h: 0 };
+  let userMoved = false;
+  let overlays = [];
+  let dayMode = 'auto';                 // auto | day | night
+  const actors = new Map(), flights = new Map(), occupied = new Map();
+  const liftOpen = [0, 0];
+
+  // ---------- utilidades ----------
+  const hash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const rng = (seed) => () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822519) ^ Math.imul(seed ^ (seed >>> 13), 3266489917)) >>> 0) / 4294967296;
+  const shade = (c, k) => { const n = parseInt(c.slice(1), 16); const f = (v) => Math.max(0, Math.min(255, Math.round(v * k))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
+  const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  const toScreen = (x, y) => ({ x: cam.x + x * cam.z, y: cam.y + y * cam.z });
+  const pick = (arr, r) => arr[Math.floor(r * arr.length) % arr.length];
+
+  // ---------- layout do prédio ----------
+  const CORE = [
+    { id: 'reception', name: 'Recepção', x: MX, y: NY, w: 16, kind: 'reception' },
+    { id: 'copa', name: 'Copa', x: MX + 16, y: NY, w: 16, kind: 'copa' },
+    { id: 'lounge', name: 'Lounge', x: MX, y: SY, w: 16, kind: 'lounge' },
+    { id: 'games', name: 'Sala de jogos', x: MX + 16, y: SY, w: 16, kind: 'games' },
+  ];
+  let projects = [], spots = [], elevators = [];
+
+  function layout() {
+    const groups = new Map();
+    for (const r of data.rooms) {
+      const k = r.ws || 'ws';
+      if (!groups.has(k)) groups.set(k, { id: k, name: r.wsName || 'Projeto', kind: 'project', agents: [] });
+      groups.get(k).agents.push(r);
+    }
+    projects = [];
+    const cur = [MX + 32, MX + 32];
+    for (const gp of groups.values()) {
+      const n = gp.agents.length, cols = Math.max(1, Math.ceil(n / 2)), w = 6 + 5 * cols;
+      const side = cur[0] <= cur[1] ? 0 : 1;
+      gp.x = cur[side]; gp.y = side === 0 ? NY : SY; gp.w = w; gp.side = side;
+      cur[side] += w;
+      gp.agents.forEach((r, i) => {
+        const col = n === 1 ? 0 : Math.floor(i / 2), row = n === 1 ? 0 : i % 2;
+        const cx = n === 1 ? gp.x + (w - 2.5) / 2 : gp.x + 3 + col * 5;
+        r.desk = { x: cx * T, y: (gp.y + (n === 1 ? 4.5 : (row ? 7.8 : 2.8))) * T };
+      });
+      projects.push(gp);
+    }
+    world.w = (Math.max(cur[0], cur[1]) + MX) * T;
+    world.h = (SY + RH + MX) * T;
+    // elevadores (parede norte da recepção)
+    elevators = [3, 6.5].map((cx, i) => ({ x: (MX + cx) * T, y: (NY + 2.2) * T, i }));
+    // recantos de convivência: onde agentes ociosos passam o tempo
+    const A = (id) => CORE.find((c) => c.id === id);
+    const cp = A('copa'), lg = A('lounge'), gm = A('games'), rc = A('reception');
+    spots = [
+      { key: 'coffee1', x: (cp.x + 2.7) * T, y: (cp.y + 3.7) * T, kind: 'coffee' },
+      { key: 'coffee2', x: (cp.x + 4.6) * T, y: (cp.y + 3.7) * T, kind: 'coffee' },
+      { key: 'copaA', x: (cp.x + 5.4) * T, y: (cp.y + 7.7) * T, kind: 'sit' },
+      { key: 'copaB', x: (cp.x + 8.9) * T, y: (cp.y + 7.7) * T, kind: 'sit' },
+      { key: 'copaC', x: (cp.x + 11.4) * T, y: (cp.y + 7.7) * T, kind: 'sit' },
+      { key: 'sofa1', x: (lg.x + 4.4) * T, y: (lg.y + 7.2) * T, kind: 'sit' },
+      { key: 'sofa2', x: (lg.x + 6.4) * T, y: (lg.y + 7.2) * T, kind: 'sit' },
+      { key: 'tv', x: (lg.x + 9.5) * T, y: (lg.y + 4.2) * T, kind: 'watch' },
+      { key: 'pong1', x: (gm.x + 4.4) * T, y: (gm.y + 6.4) * T, kind: 'pong' },
+      { key: 'pong2', x: (gm.x + 11.4) * T, y: (gm.y + 6.4) * T, kind: 'pong' },
+      { key: 'water', x: (rc.x + 1.5) * T, y: (rc.y + 9.4) * T, kind: 'stand' },
+      { key: 'bench1', x: (rc.x + 2.5) * T, y: (rc.y + 8.2) * T, kind: 'sit' },
+    ];
+  }
+
+  function fit(force) {
+    if (userMoved && !force) return;
+    if (!world.w || !W) return;
+    const z = Math.max(0.3, Math.min(3, Math.floor(Math.min(W / world.w, H / world.h) * 20) / 20));
+    cam.z = z; cam.x = (W - world.w * z) / 2; cam.y = (H - world.h * z) / 2;
+    userMoved = false;
+  }
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    fit(false);
+  }
+
+  // ---------- hora do dia ----------
+  function night() {
+    if (dayMode === 'day') return 0;
+    if (dayMode === 'night') return 0.34;
+    const h = new Date().getHours() + new Date().getMinutes() / 60;
+    if (h >= 20 || h < 5.5) return 0.34;
+    if (h >= 18) return 0.34 * (h - 18) / 2;
+    if (h < 7.5) return 0.34 * (7.5 - h) / 2;
+    return 0;
+  }
+
+  // ---------- cenário ----------
+  function scenery(now) {
+    rect(0, 0, world.w, world.h, '#3f7a3a');
+    const r = rng(7);
+    for (let i = 0; i < world.w * world.h / 90; i++) {
+      const x = Math.floor(r() * world.w), y = Math.floor(r() * world.h);
+      rect(x, y, 1, 2, r() > .5 ? '#4c8c45' : '#356b31');
+    }
+    // calçada em volta do prédio
+    const bx = (MX - 1.2) * T, by = (NY - 2.2) * T, bw = world.w - (MX - 1.2) * 2 * T, bh = (SY + RH + 1.4 - NY + 2.2) * T;
+    rect(bx, by, bw, bh, '#b9b2a0'); rect(bx + 3, by + 3, bw - 6, bh - 6, '#c8c2b0');
+    // árvores
+    const tr = rng(21);
+    for (let x = 12; x < world.w - 16; x += 38 + Math.floor(tr() * 30)) {
+      tree(x, 4 + Math.floor(tr() * 10), now);
+      tree(x + 10, world.h - 26 - Math.floor(tr() * 8), now);
+    }
+  }
+  function tree(x, y, now) {
+    const sway = data.reduceMotion ? 0 : Math.sin(now / 900 + x) * 0.6;
+    rect(x + 6, y + 10, 4, 7, '#6b4a2b');
+    rect(x + sway, y - 2, 16, 12, '#2f6b2b'); rect(x + 2 + sway, y - 5, 12, 6, '#3c8a37'); rect(x + 4 + sway, y - 1, 4, 3, '#58a64f');
+  }
+
+  // ---------- móveis ----------
+  function shelf(x, y) {
+    rect(x, y, 26, 30, '#7a5534'); rect(x + 2, y + 2, 22, 26, '#5e4026');
+    const cols = ['#c0504d', '#4f81bd', '#9bbb59', '#f79646', '#8064a2'];
+    for (let s = 0; s < 3; s++) for (let b = 0; b < 5; b++) rect(x + 3 + b * 4, y + 3 + s * 9, 3, 7, cols[(s + b) % 5]);
+  }
+  function plant(x, y, now) {
+    const sway = data.reduceMotion ? 0 : Math.round(Math.sin(now / 700 + x) * 0.6);
+    rect(x + 3, y + 12, 10, 7, '#a0522d'); rect(x + 3, y + 12, 10, 2, '#c06a3a');
+    rect(x + sway, y + 2, 16, 10, '#2e7d32'); rect(x + 4 + sway, y - 2, 8, 6, '#43a047'); rect(x + 6 + sway, y, 3, 3, '#66bb6a');
+  }
+  function sofa(x, y, w, c) {
+    rect(x, y, w, 8, shade(c, .8)); rect(x + 2, y + 6, w - 4, 10, c); rect(x + 2, y + 6, w - 4, 2, shade(c, 1.2));
+    rect(x - 2, y + 4, 4, 14, shade(c, .85)); rect(x + w - 2, y + 4, 4, 14, shade(c, .85));
+  }
+  function table(x, y, w, h, c) { rect(x, y, w, h, shade(c, .8)); rect(x, y, w, h - 3, c); rect(x + 2, y + h, 2, 4, shade(c, .6)); rect(x + w - 4, y + h, 2, 4, shade(c, .6)); }
+  function chair(x, y, c) { rect(x, y, 8, 7, c); rect(x + 1, y + 7, 2, 3, shade(c, .6)); rect(x + 5, y + 7, 2, 3, shade(c, .6)); }
+  function windowPane(x, y, w, h) {
+    const nt = night();
+    rect(x, y, w, h, nt > .15 ? '#f2dc8a' : '#9fd3ef'); rect(x, y, w, 2, '#ffffff66'); rect(x + w / 2 - 1, y, 2, h, '#d9d2c3');
+  }
+  function coffeeMachine(x, y, now, active) {
+    rect(x, y, 14, 20, '#4a4a4a'); rect(x + 2, y + 2, 10, 6, '#2b2b2b'); rect(x + 4, y + 12, 6, 6, '#eeeeee');
+    rect(x + 11, y + 3, 2, 2, active ? '#7dff9a' : '#555');
+    if (active && !data.reduceMotion) for (let i = 0; i < 3; i++) { const p = ((now / 600) + i / 3) % 1; rect(x + 5 + i * 2, y + 10 - p * 12, 1, 2, `rgba(255,255,255,${1 - p})`); }
+  }
+
+  function lift(el, now) {
+    const open = liftOpen[el.i] > now;
+    rect(el.x - 12, el.y - 20, 24, 30, '#8c8f94'); rect(el.x - 10, el.y - 18, 20, 28, open ? '#f3e6b5' : '#b9bdc4');
+    rect(el.x - 10, el.y - 18, 20, 3, '#6d7076');
+    if (!open) rect(el.x, el.y - 18, 1, 28, '#8c8f94');
+    rect(el.x + 14, el.y - 6, 3, 5, open ? '#7dff9a' : '#444');
+  }
+
+  // ---------- áreas ----------
+  function areaBase(a, floorFn, wall) {
+    const x = a.x * T, y = a.y * T, w = a.w * T, h = RH * T;
+    rect(x + 3, y + 4, w, h, 'rgba(0,0,0,.22)');
+    rect(x - 4, y - 18, w + 8, 22, wall.base);
+    rect(x - 4, y - 18, w + 8, 4, wall.trim);
+    const nw = Math.max(2, Math.floor((a.w - 2) / 5));
+    for (let i = 0; i < nw; i++) windowPane(x + 18 + i * ((w - 36 - 22) / Math.max(1, nw - 1)), y - 14, 22, 11);
+    for (let ty = 0; ty < RH; ty++) for (let tx = 0; tx < a.w; tx++) floorFn(x + tx * T, y + ty * T, tx, ty);
+    rect(x - 4, y, 4, h, wall.base); rect(x + w, y, 4, h, wall.base);       // paredes laterais
+    rect(x, y + h - 2, w, 2, wall.trim);                                    // soleira aberta ao corredor
+  }
+  const woodFloor = (c1, c2) => (x, y, tx, ty) => { rect(x, y, T, T, (tx + ty) % 2 ? c1 : c2); rect(x, y + 7, T, 1, 'rgba(0,0,0,.12)'); };
+  const tileFloor = (c1, c2) => (x, y, tx, ty) => rect(x, y, T, T, (tx + ty) % 2 ? c1 : c2);
+  const WALL = {
+    reception: { base: '#e9e5dc', trim: '#a88e6c' }, copa: { base: '#eef0ee', trim: '#9aa6ad' },
+    lounge: { base: '#e6e2ea', trim: '#8f8aa3' }, games: { base: '#e3e8ee', trim: '#8c9bb0' },
+  };
+
+  function drawReception(a, now) {
+    areaBase(a, tileFloor('#efeae0', '#e4ded2'), WALL.reception);
+    const x = a.x * T, y = a.y * T;
+    rect(x + 1.5 * T, y + 5.2 * T, 6.5 * T, 3 * T, '#3d5a80'); rect(x + 1.5 * T + 3, y + 5.2 * T + 3, 6.5 * T - 6, 3 * T - 6, '#4d6d9a');
+    elevators.forEach((el) => lift(el, now));
+    // balcão da recepção
+    rect(x + 9 * T, y + 4.6 * T, 5 * T, 2 * T, '#8d6e4f'); rect(x + 9 * T, y + 4.6 * T, 5 * T, 5, '#a98763');
+    rect(x + 11 * T, y + 3.8 * T, 14, 10, '#222'); rect(x + 11 * T + 1, y + 3.8 * T + 1, 12, 7, '#26323d');
+    sofa(x + 9.2 * T, y + 8.4 * T, 28, '#b65f3a'); sofa(x + 12 * T, y + 8.4 * T, 28, '#b65f3a');
+    table(x + 10.6 * T, y + 9.2 * T, 22, 8, '#8d6e4f');
+    plant(x + 14 * T, y + 9 * T, now); plant(x + 1 * T, y + 2 * T, now); plant(x + 14 * T, y + 2.5 * T, now);
+    table(x + 1.6 * T, y + 7.6 * T, 40, 8, '#a98763'); chair(x + 2.2 * T, y + 8.5 * T, '#37474f');
+    rect(x + .6 * T, y + 7.4 * T, 10, 14, '#9fd0e8'); rect(x + .6 * T + 2, y + 7.4 * T + 2, 6, 6, '#cfeaf6');   // bebedouro
+  }
+  function drawCopa(a, now, hasCoffee) {
+    areaBase(a, tileFloor('#e9ecee', '#d6dade'), WALL.copa);
+    const x = a.x * T, y = a.y * T;
+    // balcão com cafeteira e geladeira
+    rect(x + 1 * T, y + 0.2 * T, 9 * T, 2.2 * T, '#7b8794'); rect(x + 1 * T, y + 0.2 * T, 9 * T, 4, '#aeb8c2');
+    coffeeMachine(x + 2.2 * T, y + 0.2 * T - 8, now, hasCoffee);
+    rect(x + 5 * T, y + 0.5 * T, 10, 6, '#cfd6dc'); rect(x + 6.5 * T, y + 0.55 * T, 8, 5, '#e8c77a');
+    rect(x + 11 * T, y - 6, 20, 40, '#d9dde2'); rect(x + 11 * T, y + 14, 20, 2, '#9aa6ad'); rect(x + 11 * T + 16, y + 6, 2, 6, '#7a8691');
+    // mesas
+    for (const tx of [4.2, 8, 11.2]) {
+      table(x + tx * T, y + 6.2 * T, 34, 12, '#c9a36b');
+      chair(x + tx * T - 6, y + 6.6 * T, '#7b8794'); chair(x + tx * T + 32, y + 6.6 * T, '#7b8794');
+    }
+    plant(x + 14.2 * T, y + 9.6 * T, now); plant(x + 0.4 * T, y + 9.6 * T, now);
+  }
+  function drawLounge(a, now) {
+    areaBase(a, woodFloor('#c99a63', '#bd8e58'), WALL.lounge);
+    const x = a.x * T, y = a.y * T;
+    rect(x + 3 * T, y + 4.2 * T, 9 * T, 5.2 * T, '#2f6b4a'); rect(x + 3 * T + 3, y + 4.2 * T + 3, 9 * T - 6, 5.2 * T - 6, '#3c8a5f');
+    // TV
+    rect(x + 8.6 * T, y + 0.2 * T, 5 * T, 3, '#222'); rect(x + 8.8 * T, y - 22, 64, 30, '#15181c');
+    const tvOn = actorsAt('tv') > 0;
+    rect(x + 8.8 * T + 2, y - 20, 60, 26, tvOn && !data.reduceMotion ? `hsl(${(now / 40) % 360},40%,34%)` : '#1f2933');
+    sofa(x + 3.6 * T, y + 6.4 * T, 52, '#3d5a80');
+    table(x + 6 * T, y + 4.6 * T, 30, 10, '#8d6e4f');
+    rect(x + 11 * T, y + 6 * T, 10, 10, '#d94f4f'); rect(x + 12.2 * T, y + 6.6 * T, 10, 10, '#4f81bd');   // pufes
+    shelf(x + 1 * T, y + 0.4 * T); shelf(x + 3.2 * T, y + 0.4 * T);
+    plant(x + 14.4 * T, y + 9.4 * T, now); plant(x + 0.4 * T, y + 9.6 * T, now);
+  }
+  function actorsAt(kind) { let n = 0; for (const [k, id] of occupied) if (k === kind) n++; return n; }
+  function drawGames(a, now) {
+    areaBase(a, tileFloor('#ddd7cb', '#d1cabd'), WALL.games);
+    const x = a.x * T, y = a.y * T;
+    rect(x + 3 * T, y + 4.2 * T, 10 * T, 4.4 * T, '#6b4a8a'); rect(x + 3 * T + 3, y + 4.2 * T + 3, 10 * T - 6, 4.4 * T - 6, '#7d5aa0');
+    // mesa de ping-pong
+    const tx = x + 5.2 * T, ty = y + 5.1 * T, tw = 6 * T, th = 2.6 * T;
+    rect(tx + 3, ty + th, 3, 8, '#444'); rect(tx + tw - 6, ty + th, 3, 8, '#444');
+    rect(tx, ty, tw, th, '#1d4f8a'); rect(tx + 2, ty + 2, tw - 4, th - 4, '#2b6cb8'); rect(tx + tw / 2 - 1, ty, 2, th, '#fff'); rect(tx + 2, ty + th / 2 - 1, tw - 4, 1, '#ffffff55');
+    if (actorsAt('pong') >= 2 && !data.reduceMotion) {
+      const p = (now / 450) % 2, q = p < 1 ? p : 2 - p;
+      const bx = tx + 6 + q * (tw - 12), by = ty + th / 2 - 2 - Math.sin(q * Math.PI) * 9;
+      rect(bx, by, 3, 3, '#fff'); rect(bx, ty + th / 2, 3, 1, 'rgba(0,0,0,.25)');
+    }
+    // pebolim e arcade
+    rect(x + 0.8 * T, y + 0.4 * T, 22, 26, '#c0504d'); rect(x + 0.8 * T + 3, y + 0.4 * T + 3, 16, 10, '#1f2933'); rect(x + 0.8 * T + 6, y + 0.4 * T + 18, 10, 3, '#f2c94c');
+    rect(x + 2.6 * T, y + 0.4 * T, 22, 26, '#4f81bd'); rect(x + 2.6 * T + 3, y + 0.4 * T + 3, 16, 10, '#1f2933'); rect(x + 2.6 * T + 6, y + 0.4 * T + 18, 10, 3, '#9bbb59');
+    shelf(x + 12.4 * T, y + 0.4 * T);
+    plant(x + 14.4 * T, y + 9.4 * T, now); plant(x + 0.4 * T, y + 9.6 * T, now);
+  }
+
+  function drawProject(gp, now) {
+    const R = rng(hash(gp.id));
+    const wood = R() > .5;
+    areaBase({ x: gp.x, y: gp.y, w: gp.w }, wood ? woodFloor('#c9a36b', '#bd9760') : tileFloor('#e8e4dc', '#dcd7cd'),
+      { base: '#ece7da', trim: '#a88e6c' });
+    const x = gp.x * T, y = gp.y * T;
+    // estante, plantas e quadro
+    shelf(x + 0.4 * T, y + 0.4 * T); plant(x + gp.w * T - 22, y + 4, now); plant(x + 4, y + RH * T - 26, now);
+    rect(x + gp.w * T - 3.6 * T, y - 14, 30, 10, '#cdd3da'); rect(x + gp.w * T - 3.6 * T + 2, y - 12, 26, 6, '#7aa7d6');
+    for (const r of gp.agents) desk(r, now);
+  }
+
+  function desk(r, now) {
+    const p = r.desk, off = r.status === 'offline', busy = r.status === 'working';
+    const accent = r.color || '#c9a961';
+    rect(p.x - 10, p.y + 6, 60, 46, shade(accent, .55)); rect(p.x - 8, p.y + 8, 56, 42, accent);   // tapete do agente
+    rect(p.x - 4, p.y + 12, 40, 14, '#8d6e4f'); rect(p.x - 4, p.y + 12, 40, 3, '#a98763');
+    rect(p.x - 2, p.y + 26, 3, 6, '#5d4630'); rect(p.x + 31, p.y + 26, 3, 6, '#5d4630');
+    rect(p.x + 8, p.y - 4, 18, 14, '#222'); rect(p.x + 9, p.y - 3, 16, 11, off ? '#111' : busy ? '#1d3b52' : r.status === 'waiting' ? '#4a2c2c' : '#26323d');
+    if (busy) { const k = Math.floor(now / 160); for (let i = 0; i < 3; i++) rect(p.x + 11, p.y - 1 + i * 3, 4 + ((k + i * 3) % 9), 1, i === 1 ? '#e8c77a' : '#7fd1ff'); }
+    if (r.status === 'waiting') rect(p.x + 12, p.y, 10, 5, '#ff8a65');
+    rect(p.x + 15, p.y + 10, 4, 3, '#333');
+    rect(p.x + 28, p.y + 8, 6, 5, '#f6f1e7'); rect(p.x + 29, p.y + 9, 4, 1, '#bbb');            // papel
+    rect(p.x + 10, p.y + 30, 14, 9, '#37474f'); rect(p.x + 12, p.y + 39, 2, 3, '#263238'); rect(p.x + 20, p.y + 39, 2, 3, '#263238');   // cadeira
+  }
+
+  // ---------- personagens ----------
+  const seatOf = (r) => ({ x: r.desk.x + 17, y: r.desk.y + 24 });
+  const corrY = (id) => CORR + ((hash(id) % 5) - 2) * 4;
+
+  function actor(r) {
+    let a = actors.get(r.id);
+    if (!a) {
+      const el = elevators[hash(r.id) % 2];
+      a = { x: el.x, y: el.y + 6, path: [], at: 'lift', hidden: r.status === 'offline', spot: null, dwell: 0, face: 1, sit: false, lastStatus: null, el: el.i, t: 0 };
+      actors.set(r.id, a);
+      if (!a.hidden) liftOpen[el.i] = performance.now() + 1500;
+    }
+    return a;
+  }
+
+  function route(a, r, target) {
+    const y = corrY(r.id), pts = [];
+    if (a.at === 'desk') { const dx = r.desk.x + 46; pts.push({ x: dx, y: a.y }, { x: dx, y }); }
+    else if (a.at === 'spot' || a.at === 'lift') pts.push({ x: a.x, y });
+    if (target.kind === 'desk') { const dx = r.desk.x + 46; pts.push({ x: dx, y }, { x: dx, y: target.y }, { x: target.x, y: target.y }); }
+    else if (target.kind === 'lift') pts.push({ x: target.x, y }, { x: target.x, y: target.y });
+    else pts.push({ x: target.x, y }, { x: target.x, y: target.y });
+    a.path = pts; a.sit = false; a.target = target;
+  }
+
+  function freeSpot(r) {
+    const R = Math.random;
+    const free = spots.filter((s) => !occupied.has(s.key) || occupied.get(s.key) === r.id);
+    return free.length ? free[Math.floor(R() * free.length)] : null;
+  }
+  function release(a, id) { if (a.spot) { if (occupied.get(a.spot.key) === id) occupied.delete(a.spot.key); a.spot = null; } }
+
+  function step(r, a, dt) {
+    const st = r.status;
+    const wantDesk = st === 'working' || st === 'waiting';
+    // saiu do ar: vai ao elevador e some
+    if (st === 'offline') {
+      if (a.hidden) return;
+      if (!a.leaving) {
+        a.leaving = true; release(a, r.id);
+        const el = elevators[a.el]; route(a, r, { kind: 'lift', x: el.x, y: el.y + 6, leave: true });
+      }
+    } else if (a.hidden) {
+      const el = elevators[a.el]; a.x = el.x; a.y = el.y + 6; a.at = 'lift'; a.hidden = false; a.leaving = false; a.path = []; a.target = null;
+      liftOpen[a.el] = performance.now() + 1500;
+    } else if (a.leaving) { a.leaving = false; a.target = null; }
+
+    if (!a.leaving && st !== 'offline') {
+      const atDesk = a.at === 'desk';
+      if (wantDesk) {
+        release(a, r.id);
+        if (!atDesk && !(a.target && a.target.kind === 'desk')) { const s = seatOf(r); route(a, r, { kind: 'desk', x: s.x, y: s.y }); }
+      } else if (!data.reduceMotion) {
+        // ocioso: circula pelos recantos
+        if (a.at === 'spot') { a.dwell -= dt; if (a.dwell <= 0) { release(a, r.id); a.at = 'spot'; const s = freeSpot(r); if (s) { a.spot = s; occupied.set(s.key, r.id); route(a, r, { kind: 'spot', x: s.x, y: s.y, spot: s }); } else a.dwell = 4; } }
+        else if (!a.target) {
+          const s = freeSpot(r);
+          if (s) { a.spot = s; occupied.set(s.key, r.id); route(a, r, { kind: 'spot', x: s.x, y: s.y, spot: s }); }
+        }
+      } else if (!atDesk && !a.target) { const s = seatOf(r); route(a, r, { kind: 'desk', x: s.x, y: s.y }); }
+    }
+
+    // anda pelos pontos
+    a.moving = false;
+    if (a.path.length) {
+      const p = a.path[0], dx = p.x - a.x, dy = p.y - a.y, d = Math.hypot(dx, dy), sp = 44 * dt;
+      if (d > sp) { a.x += dx / d * sp; a.y += dy / d * sp; a.moving = true; if (Math.abs(dx) > 0.5) a.face = dx < 0 ? -1 : 1; }
+      else { a.x = p.x; a.y = p.y; a.path.shift(); }
+      if (!a.path.length && a.target) {
+        const t = a.target; a.target = null;
+        if (t.kind === 'desk') { a.at = 'desk'; a.sit = true; }
+        else if (t.kind === 'lift') { a.at = 'lift'; if (t.leave) { a.hidden = true; liftOpen[a.el] = performance.now() + 1200; } }
+        else { a.at = 'spot'; a.dwell = 7 + Math.random() * 12; a.sit = t.spot.kind === 'sit' || t.spot.kind === 'watch' && false; a.pose = t.spot.kind; }
+      }
+    }
+  }
+
+  function person(r, a, now) {
+    if (a.hidden) return;
+    const R = rng(hash(r.id + 'look'));
+    const skin = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac'][Math.floor(R() * 5)];
+    const hair = ['#2b1b0e', '#5a3825', '#a0522d', '#d4a34a', '#1b1b1b', '#7a7a7a'][Math.floor(R() * 6)];
+    const shirt = r.color || '#4f81bd';
+    const x = Math.round(a.x - 5), y = Math.round(a.y - 16);
+    const atDesk = a.at === 'desk' && !a.moving;
+    const seated = atDesk || (a.at === 'spot' && !a.moving && a.sit);
+    const waiting = r.status === 'waiting' && atDesk;
+    const typing = atDesk && r.status === 'working' && !data.reduceMotion;
+    const playing = a.at === 'spot' && !a.moving && a.pose === 'pong' && !data.reduceMotion;
+    const bob = typing ? (Math.floor(now / 140) % 2) : 0;
+    const walk = a.moving ? Math.floor(now / 120) % 2 : 0;
+    rect(x + 1, y + 16, 9, 2, 'rgba(0,0,0,.25)');
+    if (!seated) { rect(x + 2, y + 12, 2, 4 - walk, '#263238'); rect(x + 6, y + 12, 2, 3 + walk, '#263238'); }
+    rect(x + 1, y + 6 + bob, 9, 7, shirt); rect(x + 1, y + 6 + bob, 9, 1, shade(shirt, 1.2));
+    if (waiting) {
+      const wave = data.reduceMotion ? 0 : (Math.floor(now / 260) % 2);
+      rect(x - 1, y + 7 + bob, 2, 4, skin);
+      rect(x + 10 + wave, y - 6 + bob, 2, 13, skin); rect(x + 9 + wave, y - 8 + bob, 4, 3, skin);
+    } else if (playing) {
+      const sw = Math.floor(now / 220) % 2;
+      rect(x - 1, y + 7 + bob, 2, 4, skin); rect(x + 10, y + 5 + sw * 2, 2, 5, skin); rect(x + 11, y + 2 + sw * 2, 4, 4, '#d94f4f');
+    } else if (a.at === 'spot' && !a.moving && a.pose === 'coffee') {
+      rect(x - 1, y + 7, 2, 4, skin); rect(x + 10, y + 5, 2, 4, skin); rect(x + 11, y + 3, 4, 4, '#fff'); rect(x + 12, y + 4, 2, 1, '#6b4a2b');
+    } else {
+      rect(x - 1, y + 7 + bob, 2, 4 + (typing ? -bob : 0), skin); rect(x + 10, y + 7 + bob, 2, 4 + (typing ? bob - 1 : 0), skin);
+    }
+    rect(x + 2, y + bob, 7, 6, skin);
+    rect(x + 2, y - 1 + bob, 7, 2, hair); rect(x + 1, y + bob, 1, 3, hair); rect(x + 9, y + bob, 1, 3, hair);
+    rect(x + 4, y + 3 + bob, 1, 1, '#222'); rect(x + 6, y + 3 + bob, 1, 1, '#222');
+    if (r.leader) { rect(x + 3, y - 4 + bob, 5, 2, '#e8c77a'); rect(x + 3, y - 5 + bob, 1, 1, '#e8c77a'); rect(x + 5, y - 5 + bob, 1, 1, '#e8c77a'); rect(x + 7, y - 5 + bob, 1, 1, '#e8c77a'); }
+    if (data.selected === r.id) { g.strokeStyle = '#e8c77a'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(a.x, a.y + 2, 10, 4, 0, 0, 7); g.stroke(); }
+    // textos em pixels de tela
+    const nm = r.name.length > 14 ? r.name.slice(0, 13) + '…' : r.name;
+    const showBubble = r.bubble && r.status !== 'idle' && r.status !== 'offline';
+    const fresh = r.since && (data.now - r.since) < 1500 && !data.reduceMotion;
+    const lift = fresh ? (1 - (data.now - r.since) / 1500) * 3 : 0;
+    overlays.push(() => {
+      if (cam.z >= 0.55) {
+        const c = toScreen(a.x, a.y + 5), fs = 10.5;
+        g.font = `600 ${fs}px ${FONT}`;
+        const tw = Math.ceil(g.measureText(nm).width) + 14;
+        g.fillStyle = 'rgba(20,24,32,.72)'; g.beginPath(); g.roundRect(c.x - tw / 2, c.y, tw, fs + 6, 5); g.fill();
+        g.fillStyle = shirt; g.beginPath(); g.arc(c.x - tw / 2 + 6, c.y + (fs + 6) / 2, 2.6, 0, 7); g.fill();
+        g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(nm, c.x - tw / 2 + 11, c.y + (fs + 6) / 2 + .5);
+      }
+      if (showBubble) {
+        const c = toScreen(a.x, a.y - 22 - lift), fs = 11.5, text = (r.icon ? r.icon + ' ' : '') + r.bubble;
+        g.font = `500 ${fs}px ${FONT}`;
+        const w = Math.min(190, Math.ceil(g.measureText(text).width) + 18), h = fs + 10;
+        const bx = c.x - w / 2, by = c.y - h - 6;
+        g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.roundRect(bx + 1, by + 2, w, h, 7); g.fill();
+        g.fillStyle = r.status === 'waiting' ? '#fff0e8' : '#ffffff'; g.beginPath(); g.roundRect(bx, by, w, h, 7); g.fill();
+        if (r.status === 'waiting') { g.strokeStyle = '#e0683f'; g.lineWidth = 1.5; g.stroke(); }
+        g.beginPath(); g.moveTo(c.x - 5, by + h); g.lineTo(c.x + 5, by + h); g.lineTo(c.x, by + h + 6); g.fillStyle = r.status === 'waiting' ? '#fff0e8' : '#fff'; g.fill();
+        g.fillStyle = '#1f2430'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.save(); g.beginPath(); g.rect(bx + 6, by, w - 12, h); g.clip(); g.fillText(text, c.x, by + h / 2 + .5); g.restore();
+      }
+    });
+  }
+
+  function plate(label, x, y, w, accent, count) {
+    overlays.push(() => {
+      const c = toScreen(x + w / 2, y - 20), fs = 13;
+      g.font = `600 ${fs}px ${FONT}`;
+      const cw = count ? 26 : 0, tw = Math.ceil(g.measureText(label).width) + 24 + cw, th = fs + 10;
+      g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.roundRect(c.x - tw / 2 + 1, c.y - th / 2 + 2, tw, th, 7); g.fill();
+      g.fillStyle = '#f6f1e7'; g.beginPath(); g.roundRect(c.x - tw / 2, c.y - th / 2, tw, th, 7); g.fill();
+      g.fillStyle = accent; g.beginPath(); g.arc(c.x - tw / 2 + 10, c.y, 3.5, 0, 7); g.fill();
+      g.fillStyle = '#1f2430'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(label, c.x - tw / 2 + 18, c.y + .5);
+      if (count) {
+        g.fillStyle = '#1f2430'; g.beginPath(); g.roundRect(c.x + tw / 2 - cw - 4, c.y - 8, cw, 16, 8); g.fill();
+        g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `700 10.5px ${FONT}`; g.fillText(String(count), c.x + tw / 2 - cw / 2 - 4, c.y + .5);
+      }
+    });
+  }
+
+  // ---------- envelopes entre agentes ----------
+  function drawFlights(now) {
+    for (const [id, f] of flights) {
+      const p = (now - f.start) / 1400;
+      if (p >= 1) { flights.delete(id); continue; }
+      const a = actors.get(f.from), b = actors.get(f.to);
+      if (!a || !b || a.hidden || b.hidden) continue;
+      const ax = a.x, ay = a.y - 14, bx = b.x, by = b.y - 14;
+      const mx = (ax + bx) / 2, my = Math.min(ay, by) - 40;
+      const q = data.reduceMotion ? 1 : p;
+      const x = (1 - q) * (1 - q) * ax + 2 * (1 - q) * q * mx + q * q * bx;
+      const y = (1 - q) * (1 - q) * ay + 2 * (1 - q) * q * my + q * q * by;
+      g.strokeStyle = 'rgba(232,199,122,.7)'; g.lineWidth = 1; g.setLineDash([3, 3]);
+      g.beginPath(); g.moveTo(ax, ay); g.quadraticCurveTo(mx, my, bx, by); g.stroke(); g.setLineDash([]);
+      if (f.kind === 'read') { rect(x - 4, y - 3, 8, 6, '#ffffff'); rect(x - 1, y - 1, 2, 2, '#1f2430'); }
+      else { rect(x - 5, y - 3, 10, 7, '#fff8e1'); g.strokeStyle = '#c9a961'; g.beginPath(); g.moveTo(x - 5, y - 3); g.lineTo(x, y + 1); g.lineTo(x + 5, y - 3); g.stroke(); }
+    }
+  }
+
+  // ---------- laço ----------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    data.now = Date.now();
+    overlays = [];
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = '#2f5f2c'; g.fillRect(0, 0, cv.width, cv.height);
+    g.setTransform(cam.z * dpr, 0, 0, cam.z * dpr, cam.x * dpr, cam.y * dpr);
+    scenery(now);
+    // corredor
+    rect(MX * T, (NY + RH) * T, world.w - 2 * MX * T, CH * T, '#d8d3c6');
+    for (let x = MX * T; x < world.w - MX * T; x += 4 * T) rect(x, CORR - 2, 2 * T, 4, '#c4beaf');
+    for (const a of CORE) {
+      if (a.kind === 'reception') drawReception(a, now);
+      else if (a.kind === 'copa') drawCopa(a, now, actorsAt('coffee') > 0);
+      else if (a.kind === 'lounge') drawLounge(a, now);
+      else drawGames(a, now);
+      plate(a.name, a.x * T, a.y * T, a.w * T, '#8c9bb0');
+    }
+    for (const gp of projects) { drawProject(gp, now); plate(gp.name.length > 20 ? gp.name.slice(0, 19) + '…' : gp.name, gp.x * T, gp.y * T, gp.w * T, gp.agents[0].color || '#c9a961', gp.agents.length); }
+    // personagens ordenados por y
+    const list = data.rooms.map((r) => [r, actor(r)]);
+    for (const [r, a] of list) step(r, a, dt);
+    list.sort((p, q) => p[1].y - q[1].y);
+    for (const [r, a] of list) person(r, a, now);
+    drawFlights(now);
+    const nt = night();
+    if (nt > 0) { g.fillStyle = `rgba(14,24,70,${nt})`; g.fillRect(0, 0, world.w, world.h); }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingEnabled = true;
+    for (const o of overlays) o();
+    if (!data.rooms.length) {
+      g.font = `600 14px ${FONT}`; g.fillStyle = 'rgba(255,255,255,.85)'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('Nenhum agente ainda: abra um terminal com Claude, Codex ou Gemini.', W / 2, H - 40);
+    }
+    if (!document.hidden) requestAnimationFrame(frame);
+  }
+
+  // ---------- interação ----------
+  let drag = null, moved = false;
+  cv.addEventListener('mousedown', (e) => { drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y }; moved = false; cv.classList.add('drag'); });
+  window.addEventListener('mousemove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 3) { moved = true; userMoved = true; }
+    cam.x = drag.cx + dx; cam.y = drag.cy + dy;
+  });
+  window.addEventListener('mouseup', () => { drag = null; cv.classList.remove('drag'); });
+  cv.addEventListener('wheel', (e) => {
+    e.preventDefault(); userMoved = true;
+    const z0 = cam.z, z1 = Math.max(0.3, Math.min(6, z0 * (e.deltaY < 0 ? 1.1 : 0.9)));
+    cam.x = e.clientX - (e.clientX - cam.x) * (z1 / z0); cam.y = e.clientY - (e.clientY - cam.y) * (z1 / z0); cam.z = z1;
+  }, { passive: false });
+  function agentAt(e) {
+    const wx = (e.clientX - cam.x) / cam.z, wy = (e.clientY - cam.y) / cam.z;
+    let best = null, bd = 18;
+    for (const r of data.rooms) { const a = actors.get(r.id); if (!a || a.hidden) continue; const d = Math.hypot(a.x - wx, a.y - 6 - wy); if (d < bd) { bd = d; best = r; } }
+    return best;
+  }
+  const post = (m) => { try { window.webkit.messageHandlers.peepOffice.postMessage(m); } catch (_) {} };
+  cv.addEventListener('click', (e) => { if (moved) return; const r = agentAt(e); data.selected = r ? r.id : null; post({ type: 'select', id: r ? r.id : null }); });
+  cv.addEventListener('dblclick', (e) => { const r = agentAt(e); if (r) post({ type: 'focus', id: r.id }); });
+  document.getElementById('fitbtn').addEventListener('click', () => fit(true));
+  document.getElementById('dnbtn').addEventListener('click', (e) => {
+    dayMode = dayMode === 'auto' ? 'day' : dayMode === 'day' ? 'night' : 'auto';
+    e.target.textContent = { auto: 'Auto', day: 'Dia', night: 'Noite' }[dayMode];
+  });
+  window.addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { last = performance.now(); requestAnimationFrame(frame); } });
+
+  // ---------- ponte com o app ----------
+  window.peepOffice = {
+    receive(snapshot) {
+      const before = data.rooms.map((r) => r.id + '|' + (r.ws || '')).join();
+      data = Object.assign({}, data, snapshot, { selected: snapshot.selected ?? data.selected });
+      for (const f of snapshot.flights || []) if (!flights.has(f.id) && Date.now() - f.at < 2500) flights.set(f.id, { ...f, start: performance.now() });
+      for (const id of [...actors.keys()]) if (!data.rooms.some((r) => r.id === id)) { release(actors.get(id), id); actors.delete(id); }
+      layout();
+      if (data.rooms.map((r) => r.id + '|' + (r.ws || '')).join() !== before) fit(false);
+    },
+    fit() { fit(true); },
+  };
+  layout(); resize();
+  requestAnimationFrame(frame);
+  post({ type: 'ready' });
+})();
+</script>
+</body></html>
