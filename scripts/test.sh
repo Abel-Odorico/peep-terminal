@@ -8,7 +8,17 @@ status=0
 
 suite() {   # nome, arquivos…
   local name="$1"; shift
-  swiftc -O -parse-as-library -module-name "$name" Tests/Check.swift "$@" -o "$OUT/$name" 2>&1 | grep -v "search path" || true
+  local log
+  # Apaga o binário anterior: se a compilação falhar, nunca roda uma versão velha que "passa".
+  rm -f "$OUT/$name"
+  if ! log="$(swiftc -O -parse-as-library -module-name "$name" Tests/Check.swift "$@" -o "$OUT/$name" 2>&1)"; then
+    printf '%s\n' "$log" | grep -v "search path" >&2 || true
+    echo "✘ $name: não compilou" >&2
+    status=1
+    return
+  fi
+  # Avisos do compilador (sem o ruído das Command Line Tools sobre search path)
+  printf '%s\n' "$log" | grep -v "search path" | grep . >&2 || true
   "$OUT/$name" || status=1
 }
 
