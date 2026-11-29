@@ -48,9 +48,9 @@ struct OfficeWorldView: NSViewRepresentable {
         func stop() { timer?.invalidate(); timer = nil }
 
         nonisolated func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
-            let id = body["id"] as? String
             MainActor.assumeIsolated {
+                guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
+                let id = body["id"] as? String
                 switch type {
                 case "ready": ready = true; push()
                 case "select": parent.selected = id

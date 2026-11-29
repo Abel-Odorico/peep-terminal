@@ -7,7 +7,7 @@ Projeto original da PeepConnect, escrito em Swift/SwiftUI com [SwiftTerm](https:
 
 ## Recursos
 
-> Versão **0.4.0**. Novidades e roadmap: menu **Peep Terminal → Versão e roadmap**, ou `Sources/PeepTerminal/Resources/changelog.json`.
+> Versão **0.6.3**. Novidades e roadmap: menu **Peep Terminal → Versão e roadmap**, ou `Sources/PeepTerminal/Resources/changelog.json`.
 
 - Orquestração: ▶ numa nota monta o time com prévia; comandos `peep` (`ask`, `check`, `spawn`, `portal`, `folder`, `note`…) com entrega confirmada
 - Peep Office (⌘⇧O): uma sala por agente, com estado ao vivo e histórico do time
@@ -32,6 +32,7 @@ Requer Xcode 15+ (ou Command Line Tools) em macOS 14+.
 cd peep-terminal
 ./scripts/build-app.sh            # gera build/Peep Terminal.app
 open "build/Peep Terminal.app"
+./scripts/test.sh                 # testes rápidos (socket e regras do Modo Automático), sem Xcode
 ```
 
 Para desenvolver no Xcode: `open Package.swift`, escolha o esquema `PeepTerminal` e rode.

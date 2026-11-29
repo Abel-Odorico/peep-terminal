@@ -31,6 +31,13 @@ private func makeAddress(_ path: String) -> (sockaddr_un, socklen_t) {
     return (addr, socklen_t(MemoryLayout<sockaddr_un>.size))
 }
 
+/// Sem isto, escrever num socket que o outro lado já fechou (Ctrl+C no `peep ask`, hook morto por timeout)
+/// gera SIGPIPE e o processo inteiro morre — no app, isso derruba todos os terminais abertos.
+func ignoreSigpipe(_ fd: Int32) {
+    var on: Int32 = 1
+    setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
+}
+
 func writeAll(_ fd: Int32, _ data: Data) -> Bool {
     var offset = 0
     return data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) -> Bool in
@@ -65,6 +72,7 @@ public enum PeepClient {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { throw PeepSocketError.connectFailed(path) }
         defer { close(fd) }
+        ignoreSigpipe(fd)
         var (addr, len) = makeAddress(path)
         let rc = withUnsafePointer(to: &addr) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, len) }
@@ -132,6 +140,7 @@ public final class PeepServer {
 
     private func serve(_ client: Int32) {
         defer { close(client) }
+        ignoreSigpipe(client)
         // Cliente que conecta e não manda a linha não prende a thread para sempre.
         var tv = timeval(tv_sec: 5, tv_usec: 0)
         setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
