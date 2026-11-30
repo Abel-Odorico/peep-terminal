@@ -66,6 +66,7 @@ O `ask` espera a CLI do alvo ficar pronta (até ~40 s se ela acabou de abrir), e
 | 4 | o alvo é um shell puro, sem agente | nada foi enviado; crie um agente com `peep new --cli ...` |
 
 Nunca reenvie um prompt automaticamente: duas cópias viram duas tarefas.
+Se o `peep` responder "Sem resposta do app em 60 s", a entrega pode ter seguido: confira com `peep read` antes de qualquer coisa.
 
 ## Fluxo líder → time
 
@@ -82,7 +83,16 @@ Nunca reenvie um prompt automaticamente: duas cópias viram duas tarefas.
 Cada terminal tem um **modo de execução**, escolhido pelo usuário (clique direito na aba → Modo de execução):
 
 - **Pedir aprovação** (padrão): todo pedido de permissão do Claude vai para o usuário.
-- **Automático**: o Peep aprova sozinho o que é seguro e só pergunta no perigoso (apagar em massa, SQL sem `WHERE`, `git push --force` ou com segredo, `sudo`, `curl | sh`, editar `.env`, chaves SSH e arquivos de sistema, e ações em servidores de produção que o usuário listou).
+- **Automático**: o Peep aprova sozinho o que é seguro e só pergunta no perigoso:
+  - `rm -rf` na raiz, na home ou numa pasta de 1º nível dela (`~/Documents`, `"$HOME"`), com ou sem aspas, inclusive dentro de `bash -c`;
+  - SQL sem `WHERE`;
+  - `git push --force`, `+branch` ou com segredo;
+  - `sudo`;
+  - `curl | sh` ou `| python`;
+  - editar `.env`, chaves SSH e arquivos de sistema;
+  - ações em servidores de produção que o usuário listou.
+
+  Apagar subpastas do projeto (`rm -rf ./build`, `node_modules`) segue sem perguntar.
 
 O que isso muda para você:
 
