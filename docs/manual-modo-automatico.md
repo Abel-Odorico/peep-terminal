@@ -59,16 +59,16 @@ Valem as regras abaixo. A coluna "Precisa de servidor listado?" é explicada na 
 |---|---|---|
 | `sql-total` | `DELETE FROM` ou `UPDATE … SET` **sem** `WHERE`; `DROP TABLE/DATABASE/SCHEMA`; `TRUNCATE`; `FLUSHALL/FLUSHDB`; `dropDatabase()` | Não |
 | `sql-prod` | `DELETE`/`UPDATE` **com** `WHERE`, mas no comando aparece um servidor da sua lista | **Sim** |
-| `rm-massa` | `rm -rf` (ou `-r`) em `/`, `~`, `$HOME`, `*`, `.` ou `..` | Não |
+| `rm-massa` | `rm -rf` (ou `-r`, `--recursive`) em `/` ou numa pasta de 1º nível (`/usr`), na home ou numa pasta de 1º nível dela (`~`, `"$HOME"`, `~/Documents`, `/Users/nome`), em `*`, `.` ou `..`, com ou sem aspas e também dentro de `bash -c '…'`. Subpastas fundas (`~/proj/build`) passam | Não |
 | `docker-remocao` | `docker rm`, `rmi`, `volume rm`, `volume prune`, `system prune`, `network rm`, `compose down -v` | Não |
 | `servico` | `reboot`, `shutdown`, `poweroff`; ou `systemctl/service/docker restart\|stop` em um servidor da lista ou em algo com nome de worker (`worker`, `queue`, `job`, `backup`, `cron`, `n8n`, `coolify`, `evolution`, `transcri…`) | Só para serviços comuns |
 | `disco` | `find … -delete`, `dd … of=`, `mkfs`, `shred`, `chmod -R 777` | Não |
 | `cron` | `crontab -r` | Não |
-| `push-force` | `git push --force` ou `-f` (o `--force-with-lease` passa) | Não |
+| `push-force` | `git push --force`, `-f` ou refspec com `+` (`git push origin +main`); o `--force-with-lease` passa | Não |
 | `push-segredo` | `git push` quando o que vai subir tem chave, token, chave privada ou `senha=…` nas linhas adicionadas | Não |
 | `git-descarte` | `git reset --hard`, `git clean -f` | Não |
 | `sudo` | qualquer comando com `sudo` | Não |
-| `baixa-executa` | `curl … \| sh`, `wget … \| bash` | Não |
+| `baixa-executa` | `curl … \| sh`, `wget … \| bash`, também para `python`, `perl`, `ruby` e `node`; e `sh -c "$(curl …)"` | Não |
 | `escrita-prod` | `curl` com `-X POST/PUT/PATCH/DELETE` ou `-d` para um servidor da lista | **Sim** |
 | `arquivo-sensivel` | Write/Edit em `.env`, `.env.*`, `id_rsa`, `*.pem`, `*.key`, `credentials.json`, `.npmrc`, `.netrc` (`.example`, `.sample` e `.dist` passam) | Não |
 | `arquivo-sistema` | Write/Edit em `/etc/`, `/System/`, `/Library/` ou dentro de `.ssh/` | Não |
