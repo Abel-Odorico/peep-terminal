@@ -39,12 +39,23 @@ final class AppSettings: ObservableObject {
     /// Para onde vão os links do terminal: "app" (navegador do Peep), "system" ou o bundle id de um navegador.
     @Published var linkTarget: String { didSet { d.set(linkTarget, forKey: "linkTarget") } }
     @Published var recentFolders: [String] { didSet { d.set(recentFolders, forKey: "recentFolders") } }
+    // Custos dos projetos: acompanhamento global ou por raiz Git + mensalidades para rateio proporcional.
+    @Published var monitorAllProjectCosts: Bool { didSet { d.set(monitorAllProjectCosts, forKey: "monitorAllProjectCosts") } }
+    @Published var monitoredProjects: [String] { didSet { d.set(monitoredProjects, forKey: "monitoredProjects") } }
+    @Published var claudePlanFee: Double { didSet { d.set(claudePlanFee, forKey: "claudePlanFee") } }
+    @Published var codexPlanFee: Double { didSet { d.set(codexPlanFee, forKey: "codexPlanFee") } }
+    @Published var geminiPlanFee: Double { didSet { d.set(geminiPlanFee, forKey: "geminiPlanFee") } }
 
     init() {
         tmuxEnabled = d.object(forKey: "tmuxEnabled") as? Bool ?? true
         tmuxMouse = d.bool(forKey: "tmuxMouse")
         linkTarget = d.string(forKey: "linkTarget") ?? "app"
         recentFolders = d.stringArray(forKey: "recentFolders") ?? []
+        monitorAllProjectCosts = d.object(forKey: "monitorAllProjectCosts") as? Bool ?? true
+        monitoredProjects = d.stringArray(forKey: "monitoredProjects") ?? []
+        claudePlanFee = d.double(forKey: "claudePlanFee")
+        codexPlanFee = d.double(forKey: "codexPlanFee")
+        geminiPlanFee = d.double(forKey: "geminiPlanFee")
         themeID = d.string(forKey: "themeID") ?? "adl-dark"
         fontName = d.string(forKey: "fontName") ?? "JetBrains Mono"
         fontSize = d.object(forKey: "fontSize") as? Double ?? 13
@@ -76,6 +87,18 @@ final class AppSettings: ObservableObject {
     func addRecentFolder(_ path: String) {
         guard !path.isEmpty, path != NSHomeDirectory() else { return }
         recentFolders = Array(([path] + recentFolders.filter { $0 != path }).prefix(8))
+    }
+
+    func isCostMonitoringEnabled(forRoot root: String) -> Bool {
+        monitorAllProjectCosts || monitoredProjects.contains(root)
+    }
+
+    func setCostMonitoring(_ on: Bool, forRoot root: String) {
+        if on {
+            if !monitoredProjects.contains(root) { monitoredProjects.append(root) }
+        } else {
+            monitoredProjects.removeAll { $0 == root }
+        }
     }
 
     var theme: TerminalTheme { TerminalTheme.theme(id: themeID) }

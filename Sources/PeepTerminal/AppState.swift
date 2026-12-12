@@ -24,6 +24,7 @@ final class AppState: ObservableObject {
     var sessions: [UUID: TerminalSession] = [:]
     var webSessions: [UUID: WebSession] = [:]
     var missions: [String: Mission] = [:]
+    let taskBoard = TaskBoard()
     private var server: PeepServer?
     private var saveTask: Task<Void, Never>?
     lazy var voice = VoiceRecorder(state: self)
@@ -521,7 +522,7 @@ final class AppState: ObservableObject {
 
         case .ask:
             guard let target = req.target, let text = req.text else { return .fail(.badRequest, "faltam argumentos") }
-            guard let tab = resolve(target, from: req.from) else { return .fail(.notFound, "terminal '\(target)' não encontrado") }
+            guard let tab = resolve(target, from: req.from) else { return .fail(.notFound, "agente ausente ou nome ambíguo, confira o id em peep list: '\(target)'") }
             if tab.id == fromTab?.id { return .fail(.badRequest, "um terminal não pode enviar prompt para si mesmo") }
             let r = await Readiness.deliver(Orchestrator.decorate(text, from: fromTab), to: session(for: tab))
             if r.ok, let f = fromTab { bus.emit(.delegated, terminal: f.shortID, peer: tab.shortID) }
@@ -574,7 +575,20 @@ final class AppState: ObservableObject {
             guard let tab = resolve(target, from: req.from) else { return .fail(.notFound, "terminal '\(target)' não encontrado") }
             let n = req.lines ?? (cmd == .check ? 40 : 300)
             guard let s = sessions[tab.id] else { return .fail(.notReady, "\(tab.shortID) ainda não foi iniciado (abra a aba)") }
-            let out = s.recentText(lines: min(max(n, 1), 2000))
+            let out: String
+            if tab.cli == .claude || s.transcriptPath != nil {
+                let tp = s.transcriptPath
+                let cwd = tab.cwd
+                let maxMsgs = cmd == .check ? 8 : 30
+                let maxChars = cmd == .check ? 6_000 : 24_000
+                if let clean = await ContextSources.offMain({ TranscriptReader.read(path: tp, cwd: cwd, maxMessages: maxMsgs, maxChars: maxChars) }), !clean.isEmpty {
+                    out = clean
+                } else {
+                    out = s.recentText(lines: min(max(n, 1), 2000))
+                }
+            } else {
+                out = s.recentText(lines: min(max(n, 1), 2000))
+            }
             if let f = fromTab, f.id != tab.id { bus.emit(.contextRead, terminal: f.shortID, peer: tab.shortID) }
             return PeepResponse(ok: true, output: out)
 
@@ -686,6 +700,7 @@ final class AppState: ObservableObject {
         case .event:
             // Hooks da CLI. Responde rápido e nunca falha alto: não pode atrapalhar o agente.
             guard let me = fromTab else { return PeepResponse(ok: true) }
+            if let tp = req.transcriptPath, !tp.isEmpty { sessions[me.id]?.transcriptPath = tp }
             switch req.text {
             case "prompt": bus.emit(.promptConfirmed, terminal: me.shortID, detail: "hook")
                 PermissionCenter.shared.resolveFor(terminal: me.shortID)
@@ -723,6 +738,16 @@ final class AppState: ObservableObject {
             default: return .fail(.badRequest, "evento desconhecido: \(req.text ?? "")")
             }
             return PeepResponse(ok: true)
+
+        case .task:
+            return await taskBoard.handle(req.args ?? [], from: fromTab, state: self)
+
+        case .doctor:
+            if let me = fromTab {
+                let role = me.role.map { " · papel: \($0)" } ?? ""
+                return PeepResponse(ok: true, output: "conectado · terminal \(me.shortID) (\(me.displayTitle), \(me.cli.rawValue))\(role)\nsocket: \(PeepPaths.socketPath)\nmailbox: \(PeepPaths.mailboxDirectory)")
+            }
+            return PeepResponse(ok: true, output: "conectado (chamada externa, sem PEEP_TERMINAL_TOKEN)\nsocket: \(PeepPaths.socketPath)\nmailbox: \(PeepPaths.mailboxDirectory)")
 
         case .events:
             let term = req.target.flatMap { resolve($0, from: req.from)?.shortID }

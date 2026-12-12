@@ -1,6 +1,25 @@
 {
   "versions": [
     {
+      "version": "0.7.0",
+      "date": "2026-12-12",
+      "title": "Custos com rateio, Smart Skills, peep task e Office ao vivo",
+      "groups": [
+        {
+          "title": "Novo",
+          "items": [
+            "Monitor de Custos por projeto ($ na barra e em cada painel): lê os logs locais de Claude Code e Codex agrupados pela raiz Git, mede tempo ativo vs tempo-agente, equivalente de API em USD e rateio mensal de assinaturas proporcional aos tokens do Mac.",
+            "peep check e peep context passam a ler o transcript real (JSONL) da sessão do Claude Code, sem ruído de TUI, mantendo fallback automático para a tela.",
+            "Sistema de tarefas com dependência: peep task send|status|report|accept (idempotente por chave, liberando dependentes ao aceitar) e peep doctor.",
+            "Fallback automático por mailbox (PEEP_BRIDGE_MAILBOX) quando o sandbox de alguma CLI bloqueia o socket Unix.",
+            "HUD flutuante no Peep Office com contagem de agentes ativos por projeto e flashes de comunicação (Agente A → Agente B).",
+            "Smart Skills (varinha na toolbar): analisa tela visível e manifests (README, CLAUDE.md, AGENTS.md) com segredos mascarados pelo SecretMasker e sugere skills instaladas para colar no prompt sem Enter.",
+            "Microfone travado por terminal no cabeçalho de cada painel (entrega no terminal certo mesmo se você trocar de aba) e botão Orquestrar por voz na barra superior."
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.6.3",
       "date": "2026-11-26",
       "title": "Modo Automático por agente",

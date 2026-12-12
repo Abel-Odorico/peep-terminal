@@ -61,6 +61,18 @@ func readLine(_ fd: Int32, maxBytes: Int = 4_000_000) -> Data? {
 /// Cliente usado pelo comando `peep`.
 public enum PeepClient {
     public static func send(_ request: PeepRequest, path: String = PeepPaths.socketPath) throws -> PeepResponse {
+        do {
+            return try sendSocket(request, path: path)
+        } catch let err {
+            // Se o sandbox bloquear o socket Unix, tenta automaticamente o canal por arquivos (mailbox).
+            if let resp = try? sendMailbox(request, dir: PeepPaths.mailboxDirectory) {
+                return resp
+            }
+            throw err
+        }
+    }
+
+    private static func sendSocket(_ request: PeepRequest, path: String) throws -> PeepResponse {
         guard path.utf8.count < 104 else { throw PeepSocketError.pathTooLong(path) }
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { throw PeepSocketError.connectFailed(path) }
@@ -79,17 +91,48 @@ public enum PeepClient {
         }
         return resp
     }
+
+    private static func sendMailbox(_ request: PeepRequest, dir: String) throws -> PeepResponse {
+        let fm = FileManager.default
+        var isDir: ObjCBool = false
+        guard fm.fileExists(atPath: dir, isDirectory: &isDir), isDir.boolValue else {
+            throw PeepSocketError.connectFailed(dir)
+        }
+        let id = UUID().uuidString.lowercased()
+        let base = URL(fileURLWithPath: dir, isDirectory: true)
+        let tmp = base.appendingPathComponent("req-\(id).tmp")
+        let reqURL = base.appendingPathComponent("req-\(id).json")
+        let resURL = base.appendingPathComponent("res-\(id).json")
+        let payload = try JSONEncoder().encode(request)
+        try payload.write(to: tmp, options: .atomic)
+        try fm.moveItem(at: tmp, to: reqURL)
+        defer { try? fm.removeItem(at: reqURL); try? fm.removeItem(at: resURL) }
+
+        let deadline = Date().addingTimeInterval(62)
+        while Date() < deadline {
+            if fm.fileExists(atPath: resURL.path), let data = try? Data(contentsOf: resURL),
+               let resp = try? JSONDecoder().decode(PeepResponse.self, from: data) {
+                return resp
+            }
+            usleep(40_000)
+        }
+        throw PeepSocketError.ioFailed
+    }
 }
 
 /// Servidor embutido no app: recebe pedidos do `peep` e delega a um handler.
 public final class PeepServer {
     private var listenFD: Int32 = -1
+    private var running = false
     private let path: String
+    private let mailboxDir: String
     private let handler: @Sendable (PeepRequest, @escaping @Sendable (PeepResponse) -> Void) -> Void
 
     public init(path: String = PeepPaths.socketPath,
+                mailboxDir: String = PeepPaths.mailboxDirectory,
                 handler: @escaping @Sendable (PeepRequest, @escaping @Sendable (PeepResponse) -> Void) -> Void) {
         self.path = path
+        self.mailboxDir = mailboxDir
         self.handler = handler
     }
 
@@ -99,6 +142,11 @@ public final class PeepServer {
             at: URL(fileURLWithPath: path).deletingLastPathComponent(),
             withIntermediateDirectories: true,
             attributes: [.posixPermissions: 0o700])
+        try? FileManager.default.createDirectory(
+            atPath: mailboxDir,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
+        cleanMailbox()
         unlink(path)
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { throw PeepSocketError.ioFailed }
@@ -110,14 +158,68 @@ public final class PeepServer {
         chmod(path, 0o600)
         guard listen(fd, 16) == 0 else { close(fd); throw PeepSocketError.ioFailed }
         listenFD = fd
+        running = true
         let thread = Thread { [weak self] in self?.acceptLoop() }
         thread.name = "peep-socket-accept"
         thread.start()
+        let mbThread = Thread { [weak self] in self?.mailboxLoop() }
+        mbThread.name = "peep-mailbox-watch"
+        mbThread.start()
     }
 
     public func stop() {
+        running = false
         if listenFD >= 0 { close(listenFD); listenFD = -1 }
         unlink(path)
+    }
+
+    private func cleanMailbox() {
+        let fm = FileManager.default
+        let base = URL(fileURLWithPath: mailboxDir, isDirectory: true)
+        guard let files = try? fm.contentsOfDirectory(at: base, includingPropertiesForKeys: nil) else { return }
+        for f in files where f.lastPathComponent.hasPrefix("req-") || f.lastPathComponent.hasPrefix("res-") {
+            try? fm.removeItem(at: f)
+        }
+    }
+
+    private func mailboxLoop() {
+        let fm = FileManager.default
+        let base = URL(fileURLWithPath: mailboxDir, isDirectory: true)
+        while running {
+            if let files = try? fm.contentsOfDirectory(at: base, includingPropertiesForKeys: nil) {
+                for file in files {
+                    let name = file.lastPathComponent
+                    guard name.hasPrefix("req-"), name.hasSuffix(".json") else { continue }
+                    let id = String(name.dropFirst(4).dropLast(5))
+                    guard let data = try? Data(contentsOf: file) else { continue }
+                    try? fm.removeItem(at: file)
+                    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                        self?.serveMailbox(id: id, data: data, base: base)
+                    }
+                }
+            }
+            usleep(60_000)
+        }
+    }
+
+    private func serveMailbox(id: String, data: Data, base: URL) {
+        let outTmp = base.appendingPathComponent("res-\(id).tmp")
+        let outURL = base.appendingPathComponent("res-\(id).json")
+        guard let req = try? JSONDecoder().decode(PeepRequest.self, from: data) else {
+            if let err = try? JSONEncoder().encode(PeepResponse.fail(.badRequest, "Pedido inválido")) {
+                try? err.write(to: outTmp, options: .atomic)
+                try? FileManager.default.moveItem(at: outTmp, to: outURL)
+            }
+            return
+        }
+        let sem = DispatchSemaphore(value: 0)
+        let box = ResponseBox()
+        handler(req) { resp in box.value = resp; sem.signal() }
+        _ = sem.wait(timeout: .now() + 60)
+        if let out = try? JSONEncoder().encode(box.value) {
+            try? out.write(to: outTmp, options: .atomic)
+            try? FileManager.default.moveItem(at: outTmp, to: outURL)
+        }
     }
 
     private func acceptLoop() {

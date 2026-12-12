@@ -9,6 +9,8 @@ public enum PeepCommand: String, Codable, Sendable {
     case events     // v2: lê o histórico de eventos dos agentes
     // P1
     case check, context, connect, role, note, folder, file, skill, spawn, spawnStatus = "spawn-status", portal
+    // P2: tarefas com dependência e diagnóstico
+    case task, doctor
 }
 
 /// Erros tipados do v2, para scripts e agentes decidirem o que fazer sem ler a mensagem.
@@ -30,13 +32,15 @@ public struct PeepRequest: Codable, Sendable {
     public var args: [String]?      // note/folder/file/portal: subcomando e argumentos
     public var mode: String?        // reservado; o app ignora (sem aprovações só liga pela UI)
     public var token: String?       // PEEP_TERMINAL_TOKEN: prova de que o pedido vem daquele terminal
+    public var transcriptPath: String? // caminho do transcript JSONL reportado pelos hooks da CLI
 
     public init(cmd: PeepCommand, target: String? = nil, text: String? = nil,
                 lines: Int? = nil, cli: String? = nil, from: String? = nil, detail: String? = nil,
-                cwd: String? = nil, args: [String]? = nil, mode: String? = nil) {
+                cwd: String? = nil, args: [String]? = nil, mode: String? = nil,
+                transcriptPath: String? = nil) {
         self.v = peepProtocolVersion; self.cmd = cmd.rawValue; self.target = target; self.text = text
         self.lines = lines; self.cli = cli; self.from = from; self.detail = detail
-        self.cwd = cwd; self.args = args; self.mode = mode
+        self.cwd = cwd; self.args = args; self.mode = mode; self.transcriptPath = transcriptPath
         self.token = ProcessInfo.processInfo.environment["PEEP_TERMINAL_TOKEN"]
     }
 
@@ -105,5 +109,12 @@ public enum PeepPaths {
     /// Socket Unix com permissão 0600: só o seu usuário consegue falar com o app.
     public static var socketPath: String {
         supportDirectory.appendingPathComponent("peep.sock").path
+    }
+    /// Canal temporário por arquivos usado automaticamente quando o sandbox bloqueia o socket Unix.
+    public static var mailboxDirectory: String {
+        if let dir = ProcessInfo.processInfo.environment["PEEP_BRIDGE_MAILBOX"], !dir.isEmpty {
+            return dir
+        }
+        return supportDirectory.appendingPathComponent("mailbox", isDirectory: true).path
     }
 }

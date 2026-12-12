@@ -130,9 +130,10 @@ enum TeamBuilder {
 
         \(team)\(qa(questions, answers))
 
-        Como trabalhar: delegue com `peep ask <id> "..."`, disparando de uma vez todas as tarefas independentes \
-        (não espere uma acabar para mandar a outra). Retorno 0 quer dizer "prompt recebido", não "trabalho feito": \
-        acompanhe com `peep read <id>`. Integre os resultados e confira o trabalho de cada membro antes de concluir.
+        Como trabalhar: delegue com `peep ask <id> "..."` (ou `peep task send <chave> <id> "..." [dep]` para tarefas \
+        com dependência), disparando de uma vez todas as tarefas independentes (não espere uma acabar para mandar a outra). \
+        Retorno 0 quer dizer "prompt recebido", não "trabalho feito": acompanhe com `peep check <id>` (lê o transcript real \
+        limpo). Integre os resultados e confira o trabalho de cada membro antes de concluir.
         """
     }
 

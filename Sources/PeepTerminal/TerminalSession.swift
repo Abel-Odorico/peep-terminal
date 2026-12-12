@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import PeepCore
 import SwiftTerm
 
 extension Notification.Name {
@@ -32,6 +33,8 @@ final class TerminalSession: NSObject, ObservableObject, LocalProcessDelegate, T
     private(set) var tmuxName: String?
     private(set) var startedAt: Date?
     private(set) var lastOutputAt: Date?
+    /// Caminho do transcript JSONL reportado pelos hooks da CLI (usado por `peep check`/`context`).
+    var transcriptPath: String?
     /// Total de bytes recebidos do PTY desde o início (o buffer em si tem teto).
     private(set) var bytesReceived = 0
     // Heurística de atividade de tela: bytes no último segundo e estado anunciado.
@@ -83,6 +86,7 @@ final class TerminalSession: NSObject, ObservableObject, LocalProcessDelegate, T
         env["PEEP_TERMINAL_ID"] = shortID
         env["PEEP_TERMINAL_TOKEN"] = token
         env["PEEP_CWD"] = tab.cwd
+        env["PEEP_BRIDGE_MAILBOX"] = PeepPaths.mailboxDirectory
         var peepPath: String?
         if let exe = Bundle.main.executableURL?.deletingLastPathComponent() {
             peepPath = exe.appendingPathComponent("peep").path
@@ -110,6 +114,7 @@ final class TerminalSession: NSObject, ObservableObject, LocalProcessDelegate, T
             // O tmux guarda o processo: se o app cair, a sessão segue viva e este terminal reanexa nela.
             let name = Tmux.sessionName(for: tabID)
             var vars = ["PEEP_TERMINAL_ID": shortID, "PEEP_TERMINAL_TOKEN": token, "PEEP_CWD": tab.cwd,
+                        "PEEP_BRIDGE_MAILBOX": PeepPaths.mailboxDirectory,
                         "TERM_PROGRAM": "PeepTerminal", "PATH": env["PATH"] ?? "/usr/bin:/bin"]
             if let peepPath { vars["PEEP_CLI"] = peepPath }
             let envFile = Tmux.writeEnvFile(name: name, vars: vars)

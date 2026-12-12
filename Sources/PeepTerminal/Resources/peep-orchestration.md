@@ -28,11 +28,17 @@ peep read <alvo> -n 80            # lê as últimas 80 linhas da tela do alvo
 peep broadcast "<prompt>"         # entrega a todos os outros agentes do workspace
 peep events [<alvo>] -n 20        # eventos recentes: prompt confirmado, ferramenta usada, resposta concluída, aprovação pedida/decidida
 peep title "Backend"              # renomeia o seu terminal
-peep check <alvo>                 # resposta recente do colega (40 linhas); context = 300 linhas
+peep check <alvo>                 # resposta recente do colega (lê o transcript real limpo do Claude; fallback = tela)
+peep context <alvo>               # histórico maior do colega (transcript real limpo ou últimas 300 linhas)
 peep role "Revisor"               # define o seu papel (aparece no list)
 peep connect <alvo>               # cabo no canvas entre você e o alvo
 peep spawn "QA" "tarefa"          # abre um agente Claude ligado a você e entrega a tarefa (modo missão)
 peep spawn-status <id>            # estado da missão (0 no spawn = prompt recebido, não trabalho feito)
+peep task send <chave> <alvo> "<prompt>" [dep]  # tarefa idempotente com dependência opcional
+peep task status [chave|UUID]     # lista ou mostra estado da tarefa
+peep task report <UUID> "<resumo>"  # executor reporta conclusão da tarefa
+peep task accept <chave>          # líder aceita e libera tarefas dependentes automaticamente
+peep doctor                       # confirma conexão (socket ou mailbox em sandbox) e identidade deste terminal
 ```
 
 ### Contexto ligado por cabo
@@ -90,6 +96,21 @@ O que isso muda para você:
 - Em Automático, um pedido perigoso **fica esperando o usuário** (aparece com ⚠︎ no Peep Office e no terminal). Não divida o comando, não esconda a ação num script e não tente outro caminho para chegar ao mesmo efeito: isso é contornar a regra.
 - Para saber se um agente está parado esperando aprovação, use `peep events <alvo>`: um `permissionRequested` sem `permissionResolved` depois dele significa pedido pendente. Avise o usuário e **não reenvie o prompt** (duas cópias viram duas tarefas).
 - Nos briefs, não mande agentes fazerem ações destrutivas sem o usuário saber. Se o agente receber "pede aprovação", ele deve aguardar.
+
+## Tarefas com dependência e conexão em sandbox
+
+Use `peep doctor` para confirmar sua identidade e ver os canais ativos (socket Unix e fallback `PEEP_BRIDGE_MAILBOX` — usado automaticamente caso o sandbox de alguma CLI bloqueie o socket).
+
+Para trabalho estruturado com dependências entre agentes, use `peep task`:
+
+```
+peep task send modelo "Backend" "Implemente o modelo e teste a persistência."
+peep task send tela "Frontend" "Integre o modelo aprovado e teste o fluxo." modelo
+peep task status modelo
+```
+
+O executor recebe um UUID e responde com `peep task report <UUID> "resultado, evidência e limites"`.
+O líder confere o resultado e roda `peep task accept modelo` para liberar automaticamente as tarefas dependentes. Reutilizar a mesma chave com o mesmo conteúdo é idempotente; para correções, use uma chave nova.
 
 ## Boas práticas
 

@@ -33,6 +33,7 @@ struct PlanPreview: View {
                     if !plan.questions.isEmpty { questionsSection }
                     Toggle("Deixar o Peep escolher o modelo (pelo nível, ver Ajustes → Orquestração)", isOn: $autoModel)
                         .font(ADLFont.body(12))
+                        .onChange(of: autoModel) { _, on in settings.autoModel = on }
                 }.padding(16)
             }
             Divider()

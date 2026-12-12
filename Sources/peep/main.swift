@@ -33,6 +33,12 @@ func usage() -> Never {
       peep spawn "Papel" "tarefa" [--cli claude|codex|gemini] [--cwd PASTA]
                                              abre um agente, liga a você e entrega a tarefa (0 = prompt recebido)
       peep spawn-status <id>                 estado da missão criada pelo spawn
+      peep task send <chave> <alvo> "<prompt>" [dep]
+                                             envia tarefa idempotente (com dependência opcional)
+      peep task status [chave|UUID]          lista ou mostra estado de uma tarefa
+      peep task report <UUID|chave> "<texto>"  reporta conclusão de uma tarefa
+      peep task accept <chave|UUID>          aceita tarefa e libera dependentes
+      peep doctor                            confirma conexão e identidade deste terminal
       peep portal [<navegador>] <ação> …     dirige o navegador ligado: navigate URL · snapshot · click @e1 ·
                                              fill @e1 "txt" · type "txt" · key Enter · scroll down 400 ·
                                              wait @e3 3000 · text @e3 · html · screenshot · info
@@ -162,6 +168,15 @@ case "spawn-status":
     guard let id = rest.first else { fail("uso: peep spawn-status <id>") }
     let r = call(PeepRequest(cmd: .spawnStatus, target: id, from: me)); check(r); print(r.message ?? "")
 
+case "task":
+    guard !rest.isEmpty else { fail("uso: peep task send|status|report|accept …") }
+    let r = call(PeepRequest(cmd: .task, from: me, args: rest)); check(r)
+    print(r.output ?? r.message ?? "ok")
+
+case "doctor":
+    let r = call(PeepRequest(cmd: .doctor, from: me)); check(r)
+    print(r.output ?? r.message ?? "ok")
+
 case "portal":
     guard !rest.isEmpty else { fail("uso: peep portal [<navegador>] <ação> …") }
     let r = call(PeepRequest(cmd: .portal, from: me, args: rest)); check(r)
@@ -196,11 +211,15 @@ case "event":
         exit(0)
     }
     var tool: String?
+    var transcript: String?
     if isatty(FileHandle.standardInput.fileDescriptor) == 0 {
         let data = FileHandle.standardInput.readData(ofLength: 256 * 1024)
-        tool = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["tool_name"] as? String
+        if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            tool = obj["tool_name"] as? String
+            transcript = obj["transcript_path"] as? String
+        }
     }
-    _ = try? PeepClient.send(PeepRequest(cmd: .event, text: kind, from: me, detail: tool))
+    _ = try? PeepClient.send(PeepRequest(cmd: .event, text: kind, from: me, detail: tool, transcriptPath: transcript))
     exit(0)
 
 default:

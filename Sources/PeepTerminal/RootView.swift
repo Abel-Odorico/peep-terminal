@@ -350,6 +350,9 @@ struct TabBarView: View {
 
                 Rectangle().fill(Color.adlStroke).frame(width: 1, height: 18)
                 ToolbarTools()
+                if let cwd = currentCwd {
+                    ProjectCostButton(cwd: cwd)
+                }
                 Rectangle().fill(Color.adlStroke).frame(width: 1, height: 18)
 
                 if ws.mode == .grid {
@@ -376,6 +379,7 @@ struct TabBarView: View {
                 .buttonStyle(.plain).help("Peep Office: o que cada agente está fazendo (⌘⇧O)")
 
                 MicButton(voice: state.voice)
+                VoiceOrchestrateButton(voice: state.voice)
 
                 Button { state.showSidebar.toggle() } label: { Image(systemName: "sidebar.left") }
                     .buttonStyle(.plain)
@@ -520,6 +524,8 @@ struct PaneView: View {
                 }
                 Spacer()
                 if tab.kind == .terminal {
+                    PaneMicButton(voice: state.voice, tabID: tab.id)
+                    ProjectCostButton(cwd: tab.cwd, compact: true)
                     paneButton("doc.on.doc", "Copiar a seleção (⌘C). Shift + arrastar seleciona mesmo dentro de Claude/tmux.") { copySelection() }
                     paneButton("text.alignleft", "Copiar tudo que está na tela") { copyScreen() }
                     paneButton("photo", "Anexar imagem ou arquivo (também dá para arrastar ou colar com ⌘V)") {
@@ -566,11 +572,37 @@ struct PaneView: View {
 struct MicButton: View {
     @ObservedObject var voice: VoiceRecorder
     var body: some View {
-        Button { voice.toggle() } label: {
-            Image(systemName: voice.isRecording ? "mic.fill" : "mic")
-                .foregroundColor(voice.isRecording ? .adlTerracotta : .adlText)
+        let on = voice.isRecording(for: .activeTerminal)
+        Button { voice.toggle(target: .activeTerminal) } label: {
+            Image(systemName: on ? "mic.fill" : "mic")
+                .foregroundColor(on ? .adlTerracotta : .adlText)
         }
         .buttonStyle(.plain).help("Ditar para o terminal ativo (⌥⌘V). Motor em Ajustes → Ditado")
+    }
+}
+
+struct VoiceOrchestrateButton: View {
+    @ObservedObject var voice: VoiceRecorder
+    var body: some View {
+        let on = voice.isRecording(for: .orchestrationNote)
+        Button { voice.toggle(target: .orchestrationNote) } label: {
+            Image(systemName: on ? "waveform.circle.fill" : "waveform.badge.mic")
+                .foregroundColor(on ? .adlTerracotta : .adlText)
+        }
+        .buttonStyle(.plain).help("Orquestrar por voz: dite o briefing direto numa nota do Canvas")
+    }
+}
+
+struct PaneMicButton: View {
+    @ObservedObject var voice: VoiceRecorder
+    let tabID: UUID
+    var body: some View {
+        let on = voice.isRecording(for: .terminal(tabID))
+        Button { voice.toggle(target: .terminal(tabID)) } label: {
+            Image(systemName: on ? "mic.fill" : "mic")
+                .foregroundColor(on ? .adlTerracotta : .adlText)
+        }
+        .buttonStyle(.plain).help("Ditar para este terminal (mesmo se você trocar de aba durante a fala)")
     }
 }
 
