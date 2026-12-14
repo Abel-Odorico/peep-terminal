@@ -7,10 +7,14 @@ Projeto original da PeepConnect, escrito em Swift/SwiftUI com [SwiftTerm](https:
 
 ## Recursos
 
-> Versão **0.6.3**. Novidades e roadmap: menu **Peep Terminal → Versão e roadmap**, ou `Sources/PeepTerminal/Resources/changelog.json`.
+> Versão **0.7.0**. Novidades e roadmap: menu **Peep Terminal → Versão e roadmap**, ou `Sources/PeepTerminal/Resources/changelog.json`.
 
-- Orquestração: ▶ numa nota monta o time com prévia; comandos `peep` (`ask`, `check`, `spawn`, `portal`, `folder`, `note`…) com entrega confirmada
-- Peep Office (⌘⇧O): uma sala por agente, com estado ao vivo e histórico do time
+- Monitor de custos por projeto (`$`): lê logs locais de Claude Code e Codex por raiz Git, separa tempo ativo vs tempo-agente, estima equivalente API e calcula rateio mensal de assinaturas
+- Orquestração avançada: ▶/🔄 numa nota com modelos por nível, `peep check`/`context` lendo transcript real (JSONL), `peep task` com dependências, `peep doctor` e fallback `PEEP_BRIDGE_MAILBOX` em sandbox
+- Peep Office (⌘⇧O): prédio por projeto com estado ao vivo, aprovações, HUD de atividade e flashes de comunicação entre agentes
+- Smart Skills (varinha na toolbar): recomenda skills instaladas com segredos mascarados (`SecretMasker`) e cola no prompt sem Enter
+- Voz: Handy offline ou Whisper (BYOK), microfone travado por terminal na grade e botão Orquestrar por voz direto para nota do Canvas
+- Modo Automático por agente com regras de perigo e alertas de turno/permissão
 - 5 temas (ADL Clássico, Meia-noite, Aurora, Musgo, Papel), cada um com interface e terminal combinando
 - Grade até 6×6 com mesclagem e templates; editor de prompt (⌘⇧E); "Explicar saída" (⌘⇧X)
 - Atualização dentro do app, com etapas e verificação de integridade

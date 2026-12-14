@@ -28,8 +28,18 @@ struct OfficeView: View {
                                 OfficeWorldView(allWorkspaces: allWorkspaces, selected: $selectedRoom) { id in
                                     if let r = rooms.first(where: { $0.tab.shortID == id }) { focus(r) }
                                 }
+                                .overlay(alignment: .bottomLeading) {
+                                    activityHUD(rooms: rooms, now: ctx.date)
+                                        .padding(14)
+                                }
                             } else {
                                 floor(rooms, now: ctx.date)
+                                    .overlay(alignment: .bottomLeading) {
+                                        if !rooms.isEmpty {
+                                            activityHUD(rooms: rooms, now: ctx.date)
+                                                .padding(14)
+                                        }
+                                    }
                             }
                             if geo.size.width <= 820 {
                                 ScrollView { PermissionPanel(onFocus: { tid in if let r = rooms.first(where: { $0.tab.shortID == tid }) { focus(r) } }) }
@@ -109,6 +119,64 @@ struct OfficeView: View {
             Text(n).font(ADLFont.heading(13)).foregroundColor(.adlText)
             Text(label).font(ADLFont.body(11)).foregroundColor(.adlDim)
         }
+    }
+
+    // MARK: HUD de atividade e flashes de comunicação entre agentes
+    @ViewBuilder
+    private func activityHUD(rooms: [OfficeRoom], now: Date) -> some View {
+        let names = Dictionary(state.workspaces.flatMap(\.tabs).map { ($0.shortID, $0.title) }, uniquingKeysWith: { a, _ in a })
+        let recentLink = bus.recent.reversed().first { e in
+            (e.kind == .delegated || e.kind == .contextRead)
+                && e.peer != nil
+                && now.timeIntervalSince(e.date) <= 4.0
+        }
+        let busyRooms = rooms.filter { $0.status.isBusy }
+        let activeProjects: [String] = {
+            var seen = Set<String>(), out: [String] = []
+            for r in busyRooms {
+                if seen.insert(r.workspace).inserted { out.append(r.workspace) }
+            }
+            return out
+        }()
+
+        let isFlash = recentLink != nil
+        let text: String = {
+            if let link = recentLink, let peer = link.peer {
+                let from = names[link.terminal] ?? link.terminal
+                let to = names[peer] ?? peer
+                let extra = link.detail.map { " · \($0)" } ?? ""
+                return "\(from) → \(to)\(extra)"
+            }
+            if !busyRooms.isEmpty {
+                let proj = activeProjects.isEmpty ? "" : "  ·  " + activeProjects.prefix(2).joined(separator: " + ")
+                return "\(busyRooms.count) em atividade\(proj)"
+            }
+            return "Aguardando atividade"
+        }()
+
+        HStack(spacing: 7) {
+            Circle()
+                .fill(isFlash ? Color.adlTerracotta : (busyRooms.isEmpty ? Color.adlDim : Color.adlGold))
+                .frame(width: 7, height: 7)
+            if isFlash {
+                Image(systemName: "arrow.left.arrow.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundColor(.adlGold)
+            }
+            Text(text)
+                .font(ADLFont.heading(11.5))
+                .foregroundColor(.adlText)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.ultraThinMaterial)
+        .background(Color.adlPanel.opacity(0.75))
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(isFlash ? Color.adlGold : Color.adlStroke, lineWidth: isFlash ? 1.5 : 1))
+        .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+        .animation(.easeInOut(duration: 0.2), value: text)
+        .allowsHitTesting(false)
     }
 
     // MARK: Andar

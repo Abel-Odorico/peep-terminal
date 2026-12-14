@@ -103,6 +103,7 @@ extension AppState {
 struct ToolbarTools: View {
     var body: some View {
         HStack(spacing: 12) {
+            SmartSkillsTool()
             SSHTool()
             NetworkTool()
             BroadcastTool()

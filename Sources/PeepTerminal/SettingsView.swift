@@ -158,6 +158,16 @@ struct SettingsView: View {
                 SecureField("Chave de API", text: $whisperKey)
                 Button("Salvar chave no Keychain") { Keychain.set(whisperKey, account: AIClient.whisperKeyAccount); state.flash("Chave de voz salva") }
             }
+            Section("Custos dos projetos") {
+                Toggle("Monitorar custos em todos os projetos", isOn: $settings.monitorAllProjectCosts)
+                HStack(spacing: 10) {
+                    TextField("Claude (USD/mês)", value: $settings.claudePlanFee, format: .number)
+                    TextField("Codex (USD/mês)", value: $settings.codexPlanFee, format: .number)
+                    TextField("Gemini (USD/mês)", value: $settings.geminiPlanFee, format: .number)
+                }
+                Text("Informe a mensalidade atual para estimar o rateio de cada projeto por mês, proporcional aos tokens registrados neste Mac. Deixe 0 se não tiver assinatura.")
+                    .font(.caption).foregroundColor(.secondary)
+            }
             Text("BYOK: as chaves ficam só no Keychain deste Mac e são enviadas apenas ao provedor que você configurou.")
                 .font(.caption).foregroundColor(.secondary)
         }.padding(20)
@@ -196,7 +206,7 @@ struct SettingsView: View {
         VStack(spacing: 12) {
             MonogramView(size: 72)
             Text("Peep Terminal").font(ADLFont.title(22))
-            Text("Versão 1.0.0 · PeepConnect").font(ADLFont.body(12)).foregroundColor(.secondary)
+            Text("Versão \(AppVersion.current) · PeepConnect").font(ADLFont.body(12)).foregroundColor(.secondary)
             Text("Sofisticação. Precisão. Autoridade.").font(ADLFont.body(12))
             Text("Terminal nativo para macOS com canvas, navegador, IA e orquestração de agentes.")
                 .font(ADLFont.body(12)).multilineTextAlignment(.center).padding(.horizontal, 40)
