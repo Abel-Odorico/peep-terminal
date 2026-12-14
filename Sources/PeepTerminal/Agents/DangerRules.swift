@@ -76,14 +76,19 @@ enum DangerRules {
             || matches(#"\bchmod\s+-R\s+0?777\b"#, command) {
             out.append(Finding(rule: "disco", label: "Apaga ou sobrescreve em massa em \(where_)", detail: clip(command)))
         }
-        if matches(#"\brm\s+(?:-[a-zA-Z-]+\s+)*-[a-zA-Z]*[rR][a-zA-Z]*\s+(?:-[a-zA-Z-]+\s+)*(?:/|~|\$HOME|\*|\.|\.\.)(?:/\*?)?(?:\s|$|[;&|])"#, command) {
+        // Alvo: raiz ou pasta de 1º nível (/usr), home ou pasta de 1º nível dela (~/Documents, "$HOME", /Users/nome),
+        // `.`, `..` ou `*` — com ou sem aspas, e também dentro de `bash -c '…'`. Subpastas fundas (~/proj/build) passam.
+        let rmTarget = #"(?:/[^/\s;&|'"]*|(?:~|\$\{?HOME\}?|/Users/[^/\s;&|'"]+)(?:/[^/\s;&|'"]*)?|\.\.?(?:/\*?)?|\*)/?"#
+        let rmFlags = #"(?:-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)"#
+        if matches(#"\brm\s+(?:-[a-zA-Z-]+\s+)*"# + rmFlags + #"\s+(?:-[a-zA-Z-]+\s+)*["']?"# + rmTarget + #"(?=\s|$|[;&|'")])"#, command) {
             out.append(Finding(rule: "rm-massa", label: "rm recursivo em pasta raiz, home ou tudo", detail: clip(command)))
         }
 
         if matches(#"\bcrontab\s+-r\b"#, command) {
             out.append(Finding(rule: "cron", label: "Apaga o crontab inteiro em \(where_)", detail: "crontab -r não pede confirmação e não tem volta."))
         }
-        if matches(#"\bgit\s+push\b[^|;&]*(?:\s--force(?!-with)|\s-f\b)"#, command) {
+        // `+main` no refspec é um --force disfarçado.
+        if matches(#"\bgit\s+push\b[^|;&]*(?:\s--force(?!-with)|\s-f\b|\s\+[\w./-])"#, command) {
             out.append(Finding(rule: "push-force", label: "git push --force", detail: "Reescreve a história do remoto; prefira --force-with-lease."))
         }
         if matches(#"\bgit\s+reset\s+--hard\b"#, command) || matches(#"\bgit\s+clean\s+-[a-zA-Z]*f"#, command) {
@@ -92,7 +97,8 @@ enum DangerRules {
         if matches(#"\bsudo\b"#, command) {
             out.append(Finding(rule: "sudo", label: "Comando com sudo", detail: clip(command)))
         }
-        if matches(#"\b(?:curl|wget)\b[^|;&]*\|\s*(?:sudo\s+)?(?:ba|z)?sh\b"#, command) {
+        if matches(#"\b(?:curl|wget)\b[^|;&]*\|\s*(?:sudo\s+)?(?:(?:ba|z|da|k|fi)?sh|python[0-9.]*|perl|ruby|node)\b"#, command)
+            || matches(#"\b(?:ba|z)?sh\s+-c\s+["']?\$\(\s*(?:curl|wget)\b"#, command) {
             out.append(Finding(rule: "baixa-executa", label: "Baixa e executa um script da internet", detail: clip(command)))
         }
         if !host.isEmpty, matches(#"\bcurl\b[^|;&]*(?:-X\s*(?:POST|PUT|PATCH|DELETE)|--request\s*(?:POST|PUT|PATCH|DELETE)|\s-d\s|--data)"#, command, .caseInsensitive) {

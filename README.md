@@ -36,6 +36,7 @@ Requer Xcode 15+ (ou Command Line Tools) em macOS 14+.
 cd peep-terminal
 ./scripts/build-app.sh            # gera build/Peep Terminal.app
 open "build/Peep Terminal.app"
+./scripts/test.sh                 # testes rápidos (socket e regras do Modo Automático), sem Xcode
 ```
 
 Para desenvolver no Xcode: `open Package.swift`, escolha o esquema `PeepTerminal` e rode.

@@ -297,3 +297,30 @@ O funcionamento ficou comprovado pelos eventos e arquivos.
   - estado "Respondeu" mantido depois da tela quieta.
 - **Não capturado:** o pulso dos cabos durante a simulação.
 - **Proteção confirmada:** com o app do usuário aberto a partir de `build/`, o build foi para `build/next/` e o app aberto ficou intacto.
+
+## 12. Revisão para uso oficial (2026-11-28, PR #1)
+
+- **SIGPIPE derrubava o app inteiro:**
+  - *Quando:* um cliente do `peep` fechava a conexão antes da resposta (Ctrl+C no `peep ask`, hook do Claude encerrado por timeout).
+  - *O que acontecia:* o app morria com código 141 ao responder, e todos os terminais caíam junto.
+  - *Correção:* `SO_NOSIGPIPE` nos sockets de `PeepCore/Socket.swift` e `signal(SIGPIPE, SIG_IGN)` na abertura do app.
+  - *Regra:* todo socket ou pipe novo que escreva para outro processo precisa da mesma proteção.
+- **Modo Automático deixava passar 6 de 13 comandos perigosos:**
+  - *O que passava:* `rm -rf "$HOME"`, `~/Pasta`, `/Users/nome`, `bash -c 'rm -rf ~'`, `git push origin +main`, `curl … | python3`.
+  - *Correção:* as regras em `DangerRules.swift` foram ampliadas e o manual foi atualizado.
+  - *Lição:* as regras são texto. Cada regra nova precisa de um caso "perigoso" e de um caso "seguro" na suíte, senão volta a ter furo ou passa a pedir confirmação em `rm -rf node_modules`.
+- **Testes sem Xcode:**
+  - *Por que um script:* este Mac só tem as Command Line Tools, sem XCTest e sem o plugin de macros do swift-testing (`@Test` não compila). `swift test` não funciona.
+  - *Como:* `scripts/test.sh` compila cada suíte de `Tests/` com `swiftc`, junto dos fontes que ela cobre. O mini-framework fica em `Tests/Check.swift`.
+  - *Regra:* só dá para testar código que compila isolado (PeepCore, regras puras). Código preso ao `AppState` precisa ser extraído antes.
+  - *Armadilha (achada pela revisão do Codex no PR):* o binário de teste fica em pasta fixa. Se a compilação falhar, o script precisa parar, e não rodar o binário antigo. Já corrigido.
+- **Validar corrigindo:**
+  - *Prova de cada teste:* o teste do socket foi rodado contra o código antigo (morre com 141) e contra o novo (passa).
+  - *Regra:* faça o mesmo em toda correção, para provar que o teste pega o bug.
+- **Revisão automática:**
+  - *O que roda:* o repositório tem o Codex revisando cada PR aberto.
+  - *O que ele faz:* comenta os achados em linha ou reage com 👍. As respostas postadas pelo Claude saem com o nome do dono da conta.
+- **Pendências recomendadas (não feitas):**
+  - assinar com um certificado fixo em vez de ad-hoc: evita os pedidos do Keychain após cada atualização e permite fixar o autor na verificação do update;
+  - assinar o manifesto de atualização (Ed25519);
+  - exigir senha também no acesso remoto pela LAN, ou ouvir só em 127.0.0.1 quando só o túnel é usado.

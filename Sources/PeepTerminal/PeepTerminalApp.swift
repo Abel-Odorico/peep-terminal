@@ -6,6 +6,8 @@ extension AppState { static let shared = AppState() }
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Rede de segurança: nenhum pipe ou socket fechado do outro lado pode derrubar o app (e os terminais).
+        signal(SIGPIPE, SIG_IGN)
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
     }
